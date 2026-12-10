@@ -25,7 +25,6 @@ bench-support = ["gpui/bench-support", "gpui_platform_macos/bench-support", "gpu
 font-kit = ["gpui_platform_macos/font-kit"]
 inspector = ["gpui/inspector"]
 test-support = ["gpui/test-support", "gpui_platform_macos/test-support", "gpui_platform_windows/test-support", "gpui_renderer_wgpu/test-support"]
-screen-capture = ["gpui/screen-capture", "gpui_platform_macos/screen-capture", "gpui_platform_windows/screen-capture", "gpui_platform_linux/screen-capture"]
 runtime_shaders = ["gpui_platform_macos/runtime_shaders", "gpui_platform_ios/runtime_shaders"]
 wayland = ["gpui_platform_linux/wayland"]
 no-system-fonts = ["gpui_platform_linux/no-system-fonts"]

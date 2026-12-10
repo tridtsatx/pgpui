@@ -472,7 +472,12 @@ impl WgpuContext {
                 label: Some("gpui_device"),
                 required_features,
                 required_limits,
-                memory_hints: wgpu::MemoryHints::MemoryUsage,
+                // Small sub-allocation blocks: `MemoryUsage` grows them 8 -> 16 -> 32 MiB and
+                // the last, mostly empty block is never returned (~26 MB slack at 1400x1000).
+                // Window-sized textures exceed the range and get dedicated allocations anyway.
+                memory_hints: wgpu::MemoryHints::Manual {
+                    suballocated_device_memory_block_size: (4 << 20)..(8 << 20),
+                },
                 trace: wgpu::Trace::Off,
                 experimental_features: wgpu::ExperimentalFeatures::disabled(),
                 default_queue: wgpu::QueueDescriptor::default(),

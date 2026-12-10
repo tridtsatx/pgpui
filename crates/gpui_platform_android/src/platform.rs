@@ -26,6 +26,7 @@ use gpui_renderer_wgpu::CosmicTextSystem;
 
 use crate::{
     callback_slot::CallbackSlot,
+    clipboard,
     dispatcher::{self, AndroidDispatcher},
     display::AndroidDisplay,
     keys,
@@ -85,7 +86,6 @@ struct PlatformState {
     window_handle: Cell<Option<AnyWindowHandle>>,
     quit: Cell<bool>,
     last_frame: Cell<Instant>,
-    clipboard: RefCell<Option<ClipboardItem>>,
     on_quit: CallbackSlot<Box<dyn FnMut() -> bool>>,
     on_lifecycle: CallbackSlot<Box<dyn FnMut(AppLifecyclePhase)>>,
     on_memory_warning: CallbackSlot<Box<dyn FnMut()>>,
@@ -110,7 +110,6 @@ impl AndroidPlatform {
             window_handle: Cell::new(None),
             quit: Cell::new(false),
             last_frame: Cell::new(Instant::now()),
-            clipboard: RefCell::new(None),
             on_quit: CallbackSlot::default(),
             on_lifecycle: CallbackSlot::default(),
             on_memory_warning: CallbackSlot::default(),
@@ -234,6 +233,14 @@ impl PlatformState {
                     Some(false) | None => InputStatus::Unhandled,
                 }
             }
+            InputEvent::TextEvent(state) => {
+                window.handle_text_event(state);
+                InputStatus::Handled
+            }
+            InputEvent::TextAction(action) => {
+                window.handle_text_action(*action);
+                InputStatus::Handled
+            }
             _ => InputStatus::Unhandled,
         }) {}
     }
@@ -243,6 +250,12 @@ impl PlatformState {
         window
             .filter(|window| window.frame_wanted())
             .map(|_| MIN_FRAME_SPACING.saturating_sub(self.last_frame.get().elapsed()))
+    }
+
+    fn flush_text_input(&self) {
+        if let Some(window) = self.window() {
+            window.flush_text_input();
+        }
     }
 
     fn run_frame_if_due(&self) {
@@ -340,6 +353,7 @@ impl Platform for AndroidPlatform {
             state
                 .app
                 .poll_events(timeout, |event| state.handle_poll_event(event));
+            state.flush_text_input();
             state.handle_input();
 
             if launch.is_some() && state.app.native_window().is_some() {
@@ -349,6 +363,7 @@ impl Platform for AndroidPlatform {
             }
             more_queued = state.run_main_queue();
             state.run_frame_if_due();
+            state.flush_text_input();
         }
     }
 
@@ -512,14 +527,14 @@ impl Platform for AndroidPlatform {
         true
     }
 
-    // ponytail: an in-process clipboard. The system one is `ClipboardManager` over JNI; add it
-    // with the Kotlin shell.
     fn read_from_clipboard(&self) -> Option<ClipboardItem> {
-        self.0.clipboard.borrow().clone()
+        clipboard::read(&self.0.app).map(ClipboardItem::new_string)
     }
 
     fn write_to_clipboard(&self, item: ClipboardItem) {
-        *self.0.clipboard.borrow_mut() = Some(item);
+        if let Some(text) = item.text() {
+            clipboard::write(&self.0.app, &text);
+        }
     }
 
     fn write_credentials(&self, _url: &str, _username: &str, _password: &[u8]) -> Task<Result<()>> {

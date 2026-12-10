@@ -1,9 +1,10 @@
 //! Key events from hardware keyboards and the keys a soft keyboard sends as key events.
 //!
 //! Text typed on a soft keyboard does not arrive here: it comes as `TextEvent`s of the
-//! `GameTextInput` connection, which this spike does not bridge to GPUI's input handler yet.
+//! `GameTextInput` connection, which `ime` bridges to GPUI's input handler. The soft keyboard's
+//! action key arrives as a `TextAction` and becomes an enter (or tab) keystroke here.
 
-use android_activity::input::{KeyAction, KeyEvent, Keycode};
+use android_activity::input::{KeyAction, KeyEvent, Keycode, TextInputAction};
 use gpui::{KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, PlatformInput};
 
 const KEYCODE_0: u32 = 7;
@@ -80,4 +81,30 @@ fn key_name(code: Keycode, shift: bool) -> Option<(String, Option<String>)> {
             }
         }
     }
+}
+
+/// The keystroke a soft keyboard's action key stands for: next and previous move focus like tab,
+/// the others (done, go, search, send) are the enter key. Down and up, in that order.
+pub(crate) fn editor_action(action: TextInputAction) -> [PlatformInput; 2] {
+    let (key, shift, key_char) = match action {
+        TextInputAction::Next => ("tab", false, None),
+        TextInputAction::Previous => ("tab", true, None),
+        _ => ("enter", false, None),
+    };
+    let keystroke = Keystroke {
+        modifiers: Modifiers {
+            shift,
+            ..Modifiers::default()
+        },
+        key: key.to_string(),
+        key_char,
+    };
+    [
+        PlatformInput::KeyDown(KeyDownEvent {
+            keystroke: keystroke.clone(),
+            is_held: false,
+            prefer_character_input: false,
+        }),
+        PlatformInput::KeyUp(KeyUpEvent { keystroke }),
+    ]
 }

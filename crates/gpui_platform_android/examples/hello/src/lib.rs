@@ -1,7 +1,9 @@
-//! Spike app: a GPUI window on Android. Build and install with `build.sh`.
+//! Test app: a GPUI window on Android with text fields, a clipboard round trip and the insets. Build and install with `build.sh`.
 
 #[cfg(target_os = "android")]
 mod app;
+#[cfg(target_os = "android")]
+mod text_field;
 
 /// The `GameActivity` loads this library and calls `android_main` on its own thread.
 #[cfg(target_os = "android")]

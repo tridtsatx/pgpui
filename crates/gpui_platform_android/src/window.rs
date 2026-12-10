@@ -7,51 +7,27 @@
 
 use std::{
     cell::{Cell, RefCell},
-    fmt,
     rc::Rc,
     sync::Arc,
 };
 
-use android_activity::AndroidApp;
+use android_activity::{AndroidApp, input::TextInputState};
 use anyhow::{Context as _, Result};
 use futures::channel::oneshot;
 use gpui::{
     BackGestureEvent, BackGesturePhase, Bounds, Capslock, DevicePixels, DispatchEventResult,
     FrameRequestSource, GpuSpecs, Modifiers, Pixels, PlatformAtlas, PlatformDisplay, PlatformInput,
     PlatformInputHandler, PlatformWindow, Point, PromptButton, PromptLevel, RequestFrameOptions,
-    Scene, Size, TextInputStateChange, WindowAppearance, WindowBackgroundAppearance, WindowBounds,
-    WindowInsets, WindowVisibility, px,
+    Scene, Size, TextInputConfiguration, TextInputStateChange, WindowAppearance,
+    WindowBackgroundAppearance, WindowBounds, WindowInsets, WindowVisibility, px,
 };
 use gpui_renderer_wgpu::{GpuContext, WgpuRenderer, WgpuSurfaceConfig};
-use ndk::native_window::NativeWindow;
 use raw_window_handle as rwh;
 
-use crate::{callback_slot::CallbackSlot, display, platform::appearance_of, touch::TouchTracker};
-
-/// An `ANativeWindow` as wgpu wants it: cloneable, thread-safe, with a display handle.
-#[derive(Clone)]
-pub(crate) struct RawWindow(NativeWindow);
-
-impl fmt::Debug for RawWindow {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_tuple("RawWindow")
-            .field(&self.0.ptr())
-            .finish()
-    }
-}
-
-impl rwh::HasWindowHandle for RawWindow {
-    fn window_handle(&self) -> Result<rwh::WindowHandle<'_>, rwh::HandleError> {
-        rwh::HasWindowHandle::window_handle(&self.0)
-    }
-}
-
-impl rwh::HasDisplayHandle for RawWindow {
-    fn display_handle(&self) -> Result<rwh::DisplayHandle<'_>, rwh::HandleError> {
-        Ok(rwh::DisplayHandle::android())
-    }
-}
+use crate::{
+    callback_slot::CallbackSlot, display, ime::ImeBridge, insets, keys, platform::appearance_of,
+    raw_window::RawWindow, touch::TouchTracker,
+};
 
 pub(crate) struct WindowShared {
     app: AndroidApp,
@@ -67,7 +43,8 @@ pub(crate) struct WindowShared {
     active: Cell<bool>,
     last_touch: Cell<Point<Pixels>>,
     touches: RefCell<TouchTracker>,
-    input_handler: RefCell<Option<PlatformInputHandler>>,
+    input_handler: CallbackSlot<PlatformInputHandler>,
+    ime: ImeBridge,
     frame_wanted: Cell<bool>,
     force_next_frame: Cell<bool>,
     request_frame: CallbackSlot<Box<dyn FnMut(RequestFrameOptions)>>,
@@ -106,6 +83,7 @@ impl WindowShared {
         }
 
         let shared = Rc::new(Self {
+            ime: ImeBridge::new(app.clone()),
             app,
             gpu_context,
             renderer: RefCell::new(renderer),
@@ -118,7 +96,7 @@ impl WindowShared {
             active: Cell::new(true),
             last_touch: Cell::new(Point::default()),
             touches: RefCell::default(),
-            input_handler: RefCell::new(None),
+            input_handler: CallbackSlot::default(),
             frame_wanted: Cell::new(true),
             force_next_frame: Cell::new(false),
             request_frame: CallbackSlot::default(),
@@ -175,6 +153,24 @@ impl WindowShared {
             self.last_touch.set(touch.position);
             self.dispatch(PlatformInput::Touch(touch));
         }
+    }
+
+    /// The soft keyboard changed the focused field's text, selection or composition.
+    pub(crate) fn handle_text_event(&self, event: &TextInputState) {
+        self.ime.handle_text_event(&self.input_handler, event);
+    }
+
+    /// The soft keyboard's action key (done, go, next, ...), as the key a hardware keyboard has.
+    pub(crate) fn handle_text_action(&self, action: android_activity::input::TextInputAction) {
+        for event in keys::editor_action(action) {
+            self.dispatch(event);
+        }
+    }
+
+    /// Applies what GPUI's text input notifications recorded; the event loop calls it between
+    /// window updates.
+    pub(crate) fn flush_text_input(&self) {
+        self.ime.flush(&self.input_handler);
     }
 
     pub(crate) fn handle_key(&self, event: PlatformInput) -> bool {
@@ -279,23 +275,11 @@ impl WindowShared {
         self.want_frame();
     }
 
-    /// Insets from the content rect the activity reports: what the system bars and the soft
-    /// keyboard leave of the window. Reported as one safe-area inset, because the glue does not
-    /// say which part is the keyboard.
+    /// The system bars, display cutout and keyboard, asked from the activity. The surface covers
+    /// the whole screen (the activity lays out edge to edge), so these are what the app has to keep
+    /// its content out of; they are not applied to the viewport.
     fn compute_insets(&self) -> WindowInsets {
-        let rect = self.app.content_rect();
-        let size = self.bounds.get().size;
-        let scale = self.scale.get();
-        if rect.right <= rect.left || rect.bottom <= rect.top || scale <= 0.0 {
-            return WindowInsets::default();
-        }
-        let dp = |value: i32| px((value.max(0) as f32) / scale);
-        let mut insets = WindowInsets::default();
-        insets.safe_area.left = dp(rect.left);
-        insets.safe_area.top = dp(rect.top);
-        insets.safe_area.right = (size.width - px(rect.right as f32 / scale)).max(px(0.0));
-        insets.safe_area.bottom = (size.height - px(rect.bottom as f32 / scale)).max(px(0.0));
-        insets
+        insets::query(&self.app, self.scale.get()).unwrap_or_else(|| self.insets.borrow().clone())
     }
 
     pub(crate) fn set_active(&self, active: bool) {
@@ -423,11 +407,11 @@ impl PlatformWindow for AndroidWindow {
     }
 
     fn set_input_handler(&mut self, input_handler: PlatformInputHandler) {
-        *self.shared.input_handler.borrow_mut() = Some(input_handler);
+        self.shared.input_handler.set(input_handler);
     }
 
     fn take_input_handler(&mut self) -> Option<PlatformInputHandler> {
-        self.shared.input_handler.borrow_mut().take()
+        self.shared.input_handler.take()
     }
 
     fn prompt(
@@ -582,10 +566,10 @@ impl PlatformWindow for AndroidWindow {
     }
 
     fn text_input_state_changed(&self, change: TextInputStateChange) {
-        match change {
-            TextInputStateChange::FocusGained => self.show_soft_keyboard(),
-            TextInputStateChange::FocusLost => self.hide_soft_keyboard(),
-            TextInputStateChange::SelectionChanged | TextInputStateChange::ContentChanged => {}
-        }
+        self.shared.ime.state_changed(change);
+    }
+
+    fn set_text_input_configuration(&mut self, configuration: TextInputConfiguration) {
+        self.shared.ime.set_configuration(configuration);
     }
 }

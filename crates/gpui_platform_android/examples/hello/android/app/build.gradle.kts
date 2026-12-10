@@ -17,6 +17,11 @@ android {
         ndk { abiFilters += "arm64-v8a" }
     }
 
+    sourceSets.getByName("main") {
+        // GpuiActivity, shared by every gpui_android app.
+        kotlin.directories.add("../../../../kotlin")
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false

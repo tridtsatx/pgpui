@@ -129,27 +129,28 @@ impl CosmicTextSystem {
     }
 
     pub fn new(system_font_fallback: &str) -> Self {
-        let font_system = FontSystem::new();
-
-        Self(RwLock::new(CosmicTextSystemState {
-            font_system,
-            scratch: ShapeBuffer::default(),
-            swash_scale_context: ScaleContext::new(),
-            pending_glyph_images: FxHashMap::default(),
-            loaded_fonts: Vec::new(),
-            loaded_font_ids_by_key: FxHashMap::default(),
-            font_ids_by_family_cache: FxHashMap::default(),
-            system_font_fallback: system_font_fallback.to_string(),
-            missing_glyph_sink: None,
-        }))
+        Self::with_font_system(FontSystem::new(), system_font_fallback)
     }
 
     pub fn new_without_system_fonts(system_font_fallback: &str) -> Self {
-        let font_system = FontSystem::new_with_locale_and_db(
-            "en-US".to_string(),
-            cosmic_text::fontdb::Database::new(),
-        );
+        Self::new_with_font_dirs::<&std::path::Path>(system_font_fallback, &[])
+    }
 
+    /// A text system over exactly the fonts in `dirs`, for platforms where fontdb does not find
+    /// the system fonts itself (Android: `/system/fonts`).
+    pub fn new_with_font_dirs<P: AsRef<std::path::Path>>(
+        system_font_fallback: &str,
+        dirs: &[P],
+    ) -> Self {
+        let mut db = cosmic_text::fontdb::Database::new();
+        for dir in dirs {
+            db.load_fonts_dir(dir);
+        }
+        let font_system = FontSystem::new_with_locale_and_db("en-US".to_string(), db);
+        Self::with_font_system(font_system, system_font_fallback)
+    }
+
+    fn with_font_system(font_system: FontSystem, system_font_fallback: &str) -> Self {
         Self(RwLock::new(CosmicTextSystemState {
             font_system,
             scratch: ShapeBuffer::default(),

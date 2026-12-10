@@ -34,6 +34,24 @@ pub fn linux(allowed_modes: gpui::WindowingModes) -> gpui::Application {
     gpui::Application::with_platform(gpui_platform_linux::linux_platform(allowed_modes))
 }
 
+/// Loads the shared libraries a window needs and returns what is missing as an error, where
+/// [`application`] would panic.
+///
+/// On Linux the GUI libraries (xkbcommon, and libxcb on X11) are loaded at run time rather than
+/// linked, so a binary starts on a machine that lacks them (a headless server running only a
+/// terminal UI) and needs them only when a window is wanted. Call this before [`application`] to
+/// turn their absence into an error message. It does nothing on other platforms, nor on Linux
+/// when the environment names no display server.
+pub fn check_display_libraries() -> gpui::Result<()> {
+    cfg_select! {
+        all(
+            any(target_os = "linux", target_os = "freebsd"),
+            not(target_env = "ohos")
+        ) => gpui_platform_linux::check_display_libraries(gpui::WindowingModes::all()),
+        _ => Ok(()),
+    }
+}
+
 #[cfg(target_family = "wasm")]
 pub fn application_with_web_backend(backend_preference: WebBackendPreference) -> gpui::Application {
     let platform = Rc::new(gpui_platform_web::WebPlatform::new_with_backend(

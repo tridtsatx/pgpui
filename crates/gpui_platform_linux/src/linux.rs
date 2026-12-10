@@ -30,7 +30,7 @@ pub(crate) use x11::*;
 
 use std::rc::Rc;
 
-use gpui::WindowingModes;
+use gpui::{GraphicalEnvironment, WindowingModes};
 
 /// Returns the default platform implementation for the current OS.
 ///
@@ -51,4 +51,16 @@ pub fn current_platform(headless: bool) -> Rc<dyn gpui::Platform> {
 /// display server. Set another initial mode with [`gpui::Application::with_windowing`].
 pub fn linux_platform(allowed_modes: WindowingModes) -> Rc<dyn gpui::Platform> {
     Rc::new(LinuxPlatform::new(allowed_modes))
+}
+
+/// Loads the shared libraries (xkbcommon, and libxcb on X11) of the display server the process
+/// environment names among `allowed_modes`, returning what is missing instead of panicking.
+///
+/// They are loaded at run time, not linked, so a binary starts without them and needs them only
+/// once a window is wanted. [`linux_platform`] loads them too, but can only panic on failure, so
+/// call this first when a missing library should be an error message. Nothing happens when the
+/// environment names no display server: the platform then starts headless.
+pub fn check_display_libraries(allowed_modes: WindowingModes) -> anyhow::Result<()> {
+    select_backend(allowed_modes, &GraphicalEnvironment::detect())
+        .map_or(Ok(()), Backend::load_libraries)
 }

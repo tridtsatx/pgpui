@@ -414,6 +414,7 @@ impl LinuxPlatform {
         environment: &GraphicalEnvironment,
         startup: StartupEnvironment,
     ) -> anyhow::Result<DisplayConnection> {
+        backend.load_libraries()?;
         let loop_handle = self.loop_handle.clone();
         let common = self.common.clone();
         match backend {

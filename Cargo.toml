@@ -20,6 +20,7 @@ members = [
     "crates/refineable",
     "crates/refineable/derive_refineable",
     "crates/sum_tree",
+    "third_party/xkbcommon",
 ]
 
 [workspace.package]
@@ -161,7 +162,8 @@ which = "8"
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_IO", "Win32_System_LibraryLoader", "Win32_System_Ole", "Win32_System_Threading", "Win32_System_Variant", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_Shell_PropertiesSystem", "Win32_UI_WindowsAndMessaging"] }
 windows-core = "0.62"
 windows-registry = "0.6.0"
-xkbcommon = { version = "0.8", default-features = false }
+# Patched copy that dlopens libxkbcommon instead of linking it (see third_party/xkbcommon/README.md).
+xkbcommon = { path = "third_party/xkbcommon", default-features = false }
 
 [workspace.lints.cargo]
 unused_dependencies = "allow"

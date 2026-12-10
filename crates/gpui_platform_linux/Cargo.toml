@@ -117,8 +117,12 @@ wayland-protocols-wlr = { version = "0.3.9", features = [
 
 # X11
 as-raw-xcb-connection = { version = "1", optional = true }
+# `dl-libxcb` loads libxcb with dlopen (`XCBConnection` panics on first use without it, so
+# `gpui_platform_linux::check_display_libraries` loads it first), keeping it out of the binary's
+# NEEDED list.
 x11rb = { version = "0.13.1", features = [
     "allow-unsafe-code",
+    "dl-libxcb",
     "xkb",
     "randr",
     "xinput",

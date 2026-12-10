@@ -46,6 +46,32 @@ pub(crate) enum Backend {
     X11,
 }
 
+impl Backend {
+    /// Loads the shared libraries this display server's client needs.
+    ///
+    /// They are loaded with `dlopen` rather than linked, so a binary that never opens a window
+    /// (a terminal UI on a headless server) starts without them. The libraries a backend uses
+    /// panic on first use when absent, so a backend must not be attached before this succeeds.
+    /// libwayland-client is not checked: `wayland-backend` reports it missing as a connection
+    /// error.
+    pub(crate) fn load_libraries(self) -> anyhow::Result<()> {
+        #[cfg(any(feature = "wayland", feature = "x11"))]
+        use anyhow::Context as _;
+        match self {
+            #[cfg(feature = "wayland")]
+            Backend::Wayland => {
+                xkbcommon::xkb::ffi::load().context("the Wayland backend needs libxkbcommon")
+            }
+            #[cfg(feature = "x11")]
+            Backend::X11 => {
+                x11rb::xcb_ffi::load_libxcb().context("the X11 backend needs libxcb")?;
+                xkbcommon::xkb::ffi::load().context("the X11 backend needs libxkbcommon")?;
+                xkbcommon::xkb::x11::ffi::load().context("the X11 backend needs libxkbcommon-x11")
+            }
+        }
+    }
+}
+
 /// The display server a `LinuxPlatform` is connected to.
 ///
 /// Every connection follows the same lifecycle, so that switching display modes acquires and

@@ -8,6 +8,9 @@ license = "MIT"
 edition = "2021"
 publish = false
 
+# Deliberately not the workspace lints: this is a vendored copy that stays close to upstream.
+[lints]
+
 [lib]
 doctest = false
 

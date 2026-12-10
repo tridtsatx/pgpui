@@ -2,7 +2,7 @@
 
 This is for moderate-to-large features — behavior changes, public APIs, or work that cuts across multiple parts of GPUI. Small bug fixes don't need all of this.
 
-> **Before you start:** Make sure the feature is something the maintainers want before investing significant effort. Read the [Contributing Guide](../CONTRIBUTING.md). If there isn't already a GitHub issue with clear maintainer confirmation, start a [GitHub Discussion](https://github.com/zed-industries/gpui/discussions).
+> **Before you start:** Make sure the feature is something the maintainers want before investing significant effort. Read the [Contributing Guide](../CONTRIBUTING.md). If there isn't already a GitHub issue with clear maintainer confirmation, start a [GitHub Discussion](https://github.com/tridtsatx/pgpui/discussions).
 
 ## 1. Why does this matter?
 

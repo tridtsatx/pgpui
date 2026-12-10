@@ -116,5 +116,5 @@ for example when a view switches to a different document. Dropping the handle
 unregisters the callback. The [testing example][testing] shows how to store
 one in `_subscription`.
 
-[ownership]: https://github.com/zed-industries/gpui/blob/main/crates/gpui/examples/ownership_post.rs
-[testing]: https://github.com/zed-industries/gpui/blob/main/crates/gpui/examples/testing.rs
+[ownership]: https://github.com/tridtsatx/pgpui/blob/main/crates/gpui/examples/ownership_post.rs
+[testing]: https://github.com/tridtsatx/pgpui/blob/main/crates/gpui/examples/testing.rs

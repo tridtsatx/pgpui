@@ -28,10 +28,14 @@ rustup default stable
 
 ## Add the crates {#add-the-crates}
 
-From your project folder, add both crates with the desktop platform features:
+pgpui's packages are named `pgpui` and `pgpui-platform`; their libraries are still
+`gpui` and `gpui_platform`. Until they are on crates.io, depend on them by git in
+your project's `Cargo.toml`, with the desktop platform features:
 
-```sh
-cargo add gpui gpui_platform --features gpui_platform/font-kit,gpui_platform/wayland,gpui_platform/x11
+```toml
+[dependencies]
+gpui = { git = "https://github.com/tridtsatx/pgpui", package = "pgpui" }
+gpui_platform = { git = "https://github.com/tridtsatx/pgpui", package = "pgpui-platform", features = ["font-kit", "wayland", "x11"] }
 ```
 
 Use `gpui_platform::application()` in a standalone app to select the native

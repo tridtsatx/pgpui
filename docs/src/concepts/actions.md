@@ -154,5 +154,5 @@ focus. The [window test](./testing.md#simulate-input) uses it to send
 
 Neither method looks up a key binding, so key contexts don't apply.
 
-[input]: https://github.com/zed-industries/gpui/blob/main/crates/gpui/examples/input.rs
-[testing]: https://github.com/zed-industries/gpui/blob/main/crates/gpui/examples/testing.rs
+[input]: https://github.com/tridtsatx/pgpui/blob/main/crates/gpui/examples/input.rs
+[testing]: https://github.com/tridtsatx/pgpui/blob/main/crates/gpui/examples/testing.rs

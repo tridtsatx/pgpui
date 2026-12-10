@@ -101,4 +101,4 @@ To react when focus changes, register a listener on an entity's context.
 choose where to restore it. Like other listeners, each returns a
 [`Subscription`](./entities.md#observe-state-changes).
 
-[input]: https://github.com/zed-industries/gpui/blob/main/crates/gpui/examples/input.rs
+[input]: https://github.com/tridtsatx/pgpui/blob/main/crates/gpui/examples/input.rs

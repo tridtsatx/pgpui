@@ -1,25 +1,18 @@
 # GPUI docs
 
-## Preview the docs
+## Read the docs
 
-From the repository root, run the Astro dev server with Node.js and pnpm:
-
-```sh
-cd website
-pnpm install --frozen-lockfile
-pnpm dev
-```
-
-Open `/docs/` at the URL Astro prints. If you edit a Rust example, restart the
-dev server to refresh the excerpts.
+The chapters in [`src`](src) are Markdown with `{{#include path:from:to}}`
+directives that quote lines of the Rust examples ([`SUMMARY.md`](src/SUMMARY.md) is
+the table of contents), so [mdBook](https://rust-lang.github.io/mdBook/) can build
+them. When you change an example, check that the quoted line ranges still show
+what the chapter says.
 
 ## Check a chapter
 
-From the repository root, build and test the site, then check Markdown
-formatting with Prettier:
+From the repository root, check Markdown formatting with Prettier:
 
 ```sh
-pnpm --dir website test:docs
 cd docs
 npx --yes prettier@3.5.0 --check src/
 ```
@@ -30,8 +23,6 @@ Start each chapter with YAML frontmatter as shown in the [writing guide](AGENTS.
 Both `title` and `description` are required and must be nonempty strings. `title`
 sets the browser tab title, while the H1 in Markdown sets the visible heading.
 `description` sets the page's HTML meta description.
-
-Astro validates the frontmatter when it loads the chapters.
 
 ## Check a Rust example
 
@@ -49,5 +40,5 @@ installs on Ubuntu.
 ## Add a chapter
 
 See the [writing guide](AGENTS.md) before adding a chapter. Add pages to
-[`src/SUMMARY.md`](src/SUMMARY.md) with paths relative to that file. The site
-build fails if the summary links to a missing chapter.
+[`src/SUMMARY.md`](src/SUMMARY.md) with paths relative to that file. A summary
+that links to a missing chapter fails the mdBook build.

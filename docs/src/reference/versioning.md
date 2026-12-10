@@ -27,9 +27,9 @@ to check for duplicate versions.
 ## Find a release {#releases}
 
 Check the
-[GPUI repository's releases](https://github.com/zed-industries/gpui/releases)
-for release notes and [crates.io](https://crates.io/crates/gpui/versions) for
-published versions. To see what the next release will contain, read the
+[pgpui repository's releases](https://github.com/tridtsatx/pgpui/releases)
+for release notes. Versions look like `0.3.0-pled.1`: the GPUI release the fork
+derives from, plus pgpui's own revision. To see what the next release will contain, read the
 **Unreleased** section of
-[`RELEASE_NOTES.md`](https://github.com/zed-industries/gpui/blob/main/RELEASE_NOTES.md).
+[`RELEASE_NOTES.md`](https://github.com/tridtsatx/pgpui/blob/main/RELEASE_NOTES.md).
 After updating your lockfile, build and run your app on each platform you ship.

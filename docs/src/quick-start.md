@@ -20,12 +20,15 @@ cd my-app
 
 ## 2. Add GPUI {#add-gpui}
 
-### From crates.io {#from-crates-io}
+### From git {#from-git}
 
-Add both crates to `my-app`:
+pgpui's packages are named `pgpui` and `pgpui-platform`; their libraries are still
+`gpui` and `gpui_platform`. Add both to `my-app/Cargo.toml`:
 
-```sh
-cargo add gpui gpui_platform --features gpui_platform/font-kit,gpui_platform/wayland,gpui_platform/x11
+```toml
+[dependencies]
+gpui = { git = "https://github.com/tridtsatx/pgpui", package = "pgpui" }
+gpui_platform = { git = "https://github.com/tridtsatx/pgpui", package = "pgpui-platform", features = ["font-kit", "wayland", "x11"] }
 ```
 
 `gpui` provides the UI types. `gpui_platform` connects them to your OS.
@@ -34,13 +37,13 @@ on Linux. You can leave all three features enabled on Windows.
 
 ### From a source checkout {#from-source}
 
-To use a local copy of GPUI instead, place the `gpui` checkout alongside
-`my-app` and use path dependencies in `my-app/Cargo.toml`:
+To use a local copy of pgpui instead, place the checkout alongside `my-app` and
+use path dependencies in `my-app/Cargo.toml`:
 
 ```toml
 [dependencies]
-gpui = { path = "../gpui/crates/gpui" }
-gpui_platform = { path = "../gpui/crates/gpui_platform", features = ["font-kit", "wayland", "x11"] }
+gpui = { path = "../pgpui/crates/gpui", package = "pgpui" }
+gpui_platform = { path = "../pgpui/crates/gpui_platform", package = "pgpui-platform", features = ["font-kit", "wayland", "x11"] }
 ```
 
 ## 3. Write `main.rs` {#write-main}
@@ -106,7 +109,7 @@ fn main() {
   fills the window and centers a styled text child.
 
 This program adapts GPUI's
-[`hello_world.rs`](https://github.com/zed-industries/gpui/blob/main/crates/gpui/examples/hello_world.rs)
+[`hello_world.rs`](https://github.com/tridtsatx/pgpui/blob/main/crates/gpui/examples/hello_world.rs)
 example for a standalone desktop app.
 
 ## 4. Run it {#run-it}
@@ -220,5 +223,5 @@ handler access to the counter so it can change `count` and call `cx.notify()` to
 redraw the view.
 
 This program adapts the click counter from
-[`testing.rs`](https://github.com/zed-industries/gpui/blob/main/crates/gpui/examples/testing.rs)
+[`testing.rs`](https://github.com/tridtsatx/pgpui/blob/main/crates/gpui/examples/testing.rs)
 without its keyboard shortcuts, asynchronous loading, or test setup.

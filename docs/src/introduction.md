@@ -28,6 +28,6 @@ elements to draw. GPUI handles layout, drawing, and input dispatch.
 - [Example Gallery](./examples.md): find a working example of text input,
   scrolling, animation, or another feature.
 
-If you're stuck, ask in the `#gpui` channel on Discord. Include your OS, crate
+If you're stuck, open an issue in the repository. Include your OS, crate
 versions, and the smallest program that shows the problem. To report a bug or
 help improve the book, see [Contributing to GPUI](./contributing.md).

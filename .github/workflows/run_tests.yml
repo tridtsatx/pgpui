@@ -4,7 +4,7 @@ on:
   pull_request:
   merge_group:
   push:
-    branches: [main, import/gpui, 'v[0-9]+.[0-9]+.x']
+    branches: [main, dev, 'v[0-9]+.[0-9]+.x']
 
 permissions:
   contents: read
@@ -145,7 +145,7 @@ jobs:
           bucket: ${{ vars.ENABLE_R2_SCCACHE == 'true' && vars.SCCACHE_BUCKET || '' }}
       - run: cargo doc --locked --workspace --no-deps
       - name: Confirm trusted candidate uses the approved R2 cache
-        if: vars.ENABLE_R2_SCCACHE == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/import/gpui'
+        if: vars.ENABLE_R2_SCCACHE == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           : "${RUSTC_WRAPPER:?Provision the R2 Actions secrets and SCCACHE_BUCKET variable before promotion}"
           sccache --show-stats

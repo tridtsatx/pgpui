@@ -1,7 +1,9 @@
-# Working on GPUI
+# Working on pgpui
 
 These are traps that past changes fell into. For how GPUI works, read the code
-and `docs/`. For what we merge, read [CONTRIBUTING.md](CONTRIBUTING.md).
+and `docs/`. For how to send a change, read [CONTRIBUTING.md](CONTRIBUTING.md).
+Package names carry the `pgpui` prefix and library names do not: `-p pgpui` builds
+the library you import as `gpui`.
 
 ## Public API and backends
 

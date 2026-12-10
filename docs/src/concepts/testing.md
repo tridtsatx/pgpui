@@ -181,5 +181,5 @@ different ones. Pass other proptest options, such as
 `config = ProptestConfig::with_cases(500)`, as arguments to the attribute.
 
 [test-macro]: https://docs.rs/gpui/latest/gpui/attr.test.html
-[testing-example]: https://github.com/zed-industries/gpui/blob/main/crates/gpui/examples/testing.rs
+[testing-example]: https://github.com/tridtsatx/pgpui/blob/main/crates/gpui/examples/testing.rs
 [proptest]: https://proptest-rs.github.io/proptest/intro.html

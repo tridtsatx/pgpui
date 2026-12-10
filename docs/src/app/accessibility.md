@@ -119,7 +119,7 @@ announces their names and states, that you can activate them, and that focus
 stays predictable when the UI changes.
 
 [AccessKit]: https://accesskit.dev/
-[a11y-example]: https://github.com/zed-industries/gpui/blob/main/crates/gpui/examples/a11y.rs
+[a11y-example]: https://github.com/tridtsatx/pgpui/blob/main/crates/gpui/examples/a11y.rs
 [`ElementId`]: https://docs.rs/gpui/latest/gpui/enum.ElementId.html
 [`GlobalElementId`]: https://docs.rs/gpui/latest/gpui/struct.GlobalElementId.html
 [gpui-action]: https://docs.rs/gpui/latest/gpui/trait.Action.html

@@ -85,4 +85,4 @@ thread: GPUI can't process input or draw while it waits. See
 [executor timers in tests](./testing.md#use-executor-timers) for driving the
 same timer with a test clock.
 
-[testing]: https://github.com/zed-industries/gpui/blob/main/crates/gpui/examples/testing.rs
+[testing]: https://github.com/tridtsatx/pgpui/blob/main/crates/gpui/examples/testing.rs

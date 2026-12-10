@@ -1,38 +1,32 @@
-# GPUI
+# pgpui
 
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/zed-industries/gpui/blob/main/LICENSE-APACHE)
-[![Crates.io](https://img.shields.io/crates/v/gpui.svg)](https://crates.io/crates/gpui)
-[![Downloads](https://img.shields.io/crates/d/gpui.svg)](https://crates.io/crates/gpui)
-[![Docs](https://docs.rs/gpui/badge.svg)](https://docs.rs/gpui)
-[![Discord](https://img.shields.io/badge/discord-%23gpui-7389D8.svg?logo=discord&logoColor=ffffff)](https://discord.com/invite/zedindustries)
+pgpui is Pled's fork of [GPUI](https://github.com/zed-industries/gpui), the GPU-accelerated UI framework from Zed Industries. We keep it for Pled Harness and Pled IDE, and publish it so that other Rust applications can use the same build.
 
-## What is GPUI?
+The fork is independent. It keeps upstream's history and was cut from GPUI 0.3.0 plus upstream commits up to `92da6992`; after that, upstream compatibility is not a goal, and changes are not sent back.
 
-GPUI is a GPU-accelerated UI framework for Rust from the creators of [Zed](https://zed.dev) and [Delta](https://delta.dev). It runs natively on macOS, Windows, Linux, and in the browser via WebAssembly (with experimental iOS support), and is free and open source under Apache-2.0.
+## What differs from upstream
 
-## Pre-1.0 Status
+- **Package names.** Every package has the `pgpui` prefix (`gpui` is `pgpui`, `gpui_platform_linux` is `pgpui-platform-linux`, and so on). Library names did not change, so the code still says `use gpui::*;`. Versions are `0.3.0-pled.N`: the upstream release they derive from, plus our revision.
+- **Android.** `pgpui-platform-android` (library `gpui_android`) is a platform backend on `GameActivity`, rendering with wgpu: touch input, the soft keyboard and IME, window insets, the system clipboard, the back key. `pgpui-platform` selects it for `target_os = "android"`. A runnable app is in `crates/gpui_platform_android/examples/hello`.
+- **Linux without hard dependencies on the display libraries.** libxcb, libxkbcommon and libxkbcommon-x11 are loaded with `dlopen`, so a binary that only sometimes opens a window starts on a server without them. `pgpui-xkbcommon` (`third_party/xkbcommon`) is the patched xkbcommon binding that does it; `gpui_platform::check_display_libraries()` returns what is missing as an error instead of a panic. A missing libwayland-client is an error too.
+- **`no-system-fonts` feature** on `pgpui-platform` and `pgpui-platform-linux`: only fonts registered with `TextSystem::add_fonts` are used, with no fontconfig scan and no fallback to installed fonts (a missing glyph is drawn as tofu). It keeps font files out of memory for apps that embed their fonts.
+- **Less memory in the wgpu renderer.** A Vulkan-only instance is tried first, so Mesa does not initialize EGL and map its GL stack when Vulkan is used; device memory is sub-allocated in 4 to 8 MiB blocks.
+- **Cheaper frames.** The element arena trims capacity that stayed unused and keeps no drop metadata for values without destructors; wrapped lines keep one decoration run inline.
+- **Fixes.** Wayland key and modifier events that arrive before a keymap are ignored instead of panicking. The Apple build script follows the target OS, not the host, so Apple targets can be checked from Linux. The Secret Service label is `pled-credentials`.
 
-GPUI is pre-1.0 and evolves actively alongside Zed and Delta, so releases can include breaking API changes.
+## Using pgpui
 
-**Rust version:** GPUI makes no guarantees about a minimum supported Rust version (MSRV) and tracks the latest stable release (`rustup update stable`).
+Depend on the packages by git until they are on crates.io. The dependency key decides the crate name in your code, so keep the library names:
 
-## Design Goals
+```toml
+[dependencies]
+gpui = { git = "https://github.com/tridtsatx/pgpui", package = "pgpui", default-features = false }
+gpui_platform = { git = "https://github.com/tridtsatx/pgpui", package = "pgpui-platform", default-features = false, features = ["wayland", "x11"] }
+```
 
-* **Fast:** Draws directly on each platform's graphics API (`Metal`, `DirectX 11`, `wgpu`, WebAssembly) at 120fps.
-* **Familiar layout & styling:** Flexbox layout alongside spacing, colors, borders, and hover states written as Rust method calls that read like Tailwind classes.
-* **Declarative views, explicit state:** Views build element trees from state like React, without a Virtual DOM or hooks: update a plain Rust struct, call `cx.notify()`, and GPUI draws the next frame.
-* **Proven in production:** Powers [Zed](https://zed.dev) and [Delta](https://delta.dev) every millisecond across desktop and the web.
+Pick the platform features per target in your own manifest (`wayland`, `x11`, `no-system-fonts` on Linux; `font-kit`, `runtime_shaders` on macOS; nothing on Android and the web). Then `gpui_platform::application()` gives the application for the current target. For a checkout next to your project, use `path = "../pgpui/crates/gpui"` instead of `git`.
 
-## Docs
-
-* **[Get Started Guide](https://gpui.rs/get-started):** Set up your platform toolchain and open your first interactive window.
-* **[Documentation](https://gpui.rs/docs/):** Guides on entities, contexts, views and elements, actions, async, accessibility, and testing.
-* **[GPUI Rust API Docs (`docs.rs`)](https://docs.rs/gpui):** Searchable reference for every GPUI type, trait, and styling method.
-* **[Official Examples](https://github.com/zed-industries/gpui/tree/main/crates/gpui/examples):** Runnable examples covering layout, text input, virtualized lists, custom shaders, menus, and AccessKit (`cargo run -p pgpui --example hello_world`).
-
-## Optional Dependency Patches
-
-Some of GPUI's transitive dependencies have bugs that are fixed in forks but not in any release GPUI can use yet. GPUI doesn't apply these fixes itself, because Cargo ignores `[patch]` sections from dependencies. If you need a fix, add the matching entry to your application's root `Cargo.toml`:
+The optional dependency patches that upstream recommends still apply, because Cargo ignores `[patch]` sections of dependencies. Add the ones you need to your root `Cargo.toml`:
 
 ```toml
 [patch.crates-io]
@@ -43,39 +37,14 @@ calloop = { git = "https://github.com/zed-industries/calloop", rev = "3759371fee
 # Linux and other EGL users: returns an error instead of panicking when an EGL call
 # fails but eglGetError reports EGL_SUCCESS, which some drivers do. Not upstream.
 khronos-egl = { git = "https://github.com/zed-industries/khronos-egl", rev = "42214b36347b108fd9630ca6254b96dde59e04fe" }
-
-# Windows with the `screen-capture` feature: fixes monitor names in the screen
-# capture source list. Upstream fixed this in windows-capture 2.x
-# (NiiightmareXD/windows-capture#148), but scap still depends on 1.x.
-windows-capture = { git = "https://github.com/zed-industries/windows-capture.git", rev = "f0d6c1b6691db75461b732f6d5ff56eed002eeb9" }
-
-# Web with the `multithreaded` feature: silences wasm-bindgen's "using deprecated
-# parameters for the initialization function" warning that each worker thread
-# logs at startup. Threads work the same without it. Not upstream.
-wasm_thread = { git = "https://github.com/zed-industries/wasm_thread", rev = "0cf96c7708dfb97ccf3da50347e25edcf75d6937" }
 ```
 
-## Community
+## Docs and examples
 
-Before contributing or participating in community spaces, please read the **[Zed Code of Conduct](https://zed.dev/code-of-conduct)**.
-
-* **[Discord (`#gpui`)](https://discord.com/invite/zedindustries):** Chat with other builders and the Zed team, ask questions, and share screenshots.
-* **[GitHub Discussions](https://github.com/zed-industries/gpui/discussions):** Suggest ideas, ask architectural questions, and share projects.
-* **[Showcase & Ecosystem (`gpui.rs`)](https://gpui.rs/community):** Browse apps and community crates built with GPUI, or [add your own to awesome-gpui](https://github.com/zed-industries/awesome-gpui/blob/main/CONTRIBUTING.md).
-
-### Contributing
-
-If you'd like to help improve GPUI, read the **[Contributing Guide](https://github.com/zed-industries/gpui/blob/main/CONTRIBUTING.md)**:
-
-* For bug fixes, docs, and examples, [open an issue](https://github.com/zed-industries/gpui/issues) and link your pull request to it.
-* For new core features or architectural changes, start a [GitHub Discussion](https://github.com/zed-industries/gpui/discussions) first to align with maintainers.
-
-## Thanks
-
-GPUI is the work of the team at Zed alongside everyone in the community who has contributed code, platform fixes, bug reports, docs, and ecosystem crates.
+The upstream guides are in [`docs/src`](docs/src) as Markdown, and the runnable examples are in [`crates/gpui/examples`](crates/gpui/examples) (`cargo run -p pgpui --example hello_world`). The build guide is in [`docs/src/installation.md`](docs/src/installation.md). The API reference for the upstream release is on [docs.rs/gpui](https://docs.rs/gpui). `AGENTS.md` lists the rules that keep the platform backends consistent.
 
 ## License
 
-GPUI is free, open source, and licensed under **[Apache-2.0](https://github.com/zed-industries/gpui/blob/main/LICENSE-APACHE)**.
+pgpui is licensed under [Apache-2.0](LICENSE-APACHE), as GPUI is. It is built on the work of Zed Industries and the GPUI contributors; the original copyright notices stay with the code.
 
-Bundled fonts have their own licenses in [assets/fonts](https://github.com/zed-industries/gpui/tree/main/assets/fonts). The [SVG example artwork](https://github.com/zed-industries/gpui/blob/main/crates/gpui/examples/svg/dragon.svg) is from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Dragon_clip_art.svg) and is licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The color-channel fixture is adapted from [Lucide Grip](https://lucide.dev/icons/grip); see its [license notice](https://github.com/zed-industries/gpui/blob/main/crates/gpui/examples/image/color.svg.LICENSE).
+`third_party/xkbcommon` is a patched copy of [xkbcommon-rs](https://github.com/rust-x-bindings/xkbcommon-rs) and keeps its own MIT license in `third_party/xkbcommon/LICENSE`. Bundled fonts have their own licenses in [assets/fonts](assets/fonts). The [SVG example artwork](crates/gpui/examples/svg/dragon.svg) is from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Dragon_clip_art.svg) and is licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The color-channel fixture is adapted from [Lucide Grip](https://lucide.dev/icons/grip); see its [license notice](crates/gpui/examples/image/color.svg.LICENSE).

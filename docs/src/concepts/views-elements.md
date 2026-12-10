@@ -71,5 +71,5 @@ control layout, prepaint, or paint in a way those builders don't support.
 `TextElement` shapes and paints the field's text and draws the selection and
 cursor.
 
-[input]: https://github.com/zed-industries/gpui/blob/main/crates/gpui/examples/input.rs
-[data-table]: https://github.com/zed-industries/gpui/blob/main/crates/gpui/examples/data_table.rs
+[input]: https://github.com/tridtsatx/pgpui/blob/main/crates/gpui/examples/input.rs
+[data-table]: https://github.com/tridtsatx/pgpui/blob/main/crates/gpui/examples/data_table.rs

@@ -29,6 +29,7 @@ wayland = [
     "calloop-wayland-source",
     "wayland-backend",
     "wayland-client",
+    "wayland-sys",
     "wayland-cursor",
     "wayland-protocols",
     "wayland-protocols-plasma",
@@ -102,6 +103,9 @@ wayland-backend = { version = "0.3.15", features = [
     "log",
 ], optional = true }
 wayland-client = { version = "0.31.11", optional = true }
+# Only to ask whether libwayland-client can be loaded (wayland-backend dlopens it) before
+# connecting, so a missing library is an error message instead of a panic.
+wayland-sys = { version = "0.31.11", features = ["client", "dlopen"], optional = true }
 wayland-cursor = { version = "0.31.11", optional = true }
 wayland-protocols = { version = "0.32.9", features = [
     "client",

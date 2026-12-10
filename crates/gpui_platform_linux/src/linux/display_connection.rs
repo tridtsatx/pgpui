@@ -52,14 +52,17 @@ impl Backend {
     /// They are loaded with `dlopen` rather than linked, so a binary that never opens a window
     /// (a terminal UI on a headless server) starts without them. The libraries a backend uses
     /// panic on first use when absent, so a backend must not be attached before this succeeds.
-    /// libwayland-client is not checked: `wayland-backend` reports it missing as a connection
-    /// error.
+    /// libwayland-client is checked too (`wayland-backend` dlopens it as well), so that its
+    /// absence is an error here and not a panic when the connection is made.
     pub(crate) fn load_libraries(self) -> anyhow::Result<()> {
         #[cfg(any(feature = "wayland", feature = "x11"))]
         use anyhow::Context as _;
         match self {
             #[cfg(feature = "wayland")]
             Backend::Wayland => {
+                if !wayland_sys::client::is_lib_available() {
+                    anyhow::bail!("the Wayland backend needs libwayland-client");
+                }
                 xkbcommon::xkb::ffi::load().context("the Wayland backend needs libxkbcommon")
             }
             #[cfg(feature = "x11")]

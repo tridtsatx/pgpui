@@ -114,12 +114,12 @@ impl AssetSource for Assets {
 }
 
 static FONTS: &[&[u8]] = &[
-    include_bytes!("../../../assets/fonts/ibm-plex-sans/IBMPlexSans-Regular.ttf"),
-    include_bytes!("../../../assets/fonts/ibm-plex-sans/IBMPlexSans-SemiBold.ttf"),
-    include_bytes!("../../../assets/fonts/ibm-plex-sans/IBMPlexSans-Italic.ttf"),
-    include_bytes!("../../../assets/fonts/lilex/Lilex-Regular.ttf"),
-    include_bytes!("../../../assets/fonts/lilex/Lilex-Bold.ttf"),
-    include_bytes!("../../../assets/fonts/lilex/Lilex-Italic.ttf"),
+    include_bytes!("../../gpui/test_fonts/fonts/ibm-plex-sans/IBMPlexSans-Regular.ttf"),
+    include_bytes!("../../gpui/test_fonts/fonts/ibm-plex-sans/IBMPlexSans-SemiBold.ttf"),
+    include_bytes!("../../gpui/test_fonts/fonts/ibm-plex-sans/IBMPlexSans-Italic.ttf"),
+    include_bytes!("../../gpui/test_fonts/fonts/lilex/Lilex-Regular.ttf"),
+    include_bytes!("../../gpui/test_fonts/fonts/lilex/Lilex-Bold.ttf"),
+    include_bytes!("../../gpui/test_fonts/fonts/lilex/Lilex-Italic.ttf"),
 ];
 
 struct Theme;

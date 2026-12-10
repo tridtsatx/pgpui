@@ -6,7 +6,7 @@ description = "Rust bindings and wrappers for libxkbcommon, loading the C librar
 repository = "https://github.com/tridtsatx/pgpui"
 license = "MIT"
 edition = "2021"
-publish = false
+rust-version = "1.100"
 
 # Deliberately not the workspace lints: this is a vendored copy that stays close to upstream.
 [lints]

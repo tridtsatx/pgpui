@@ -27,9 +27,10 @@ members = [
 
 [workspace.package]
 version = "0.3.0-pled.1"
-publish = false
+publish = true
 edition = "2024"
 repository = "https://github.com/tridtsatx/pgpui"
+homepage = "https://pled.sh"
 
 [workspace.dependencies]
 bench_metrics = { path = "crates/bench_metrics", package = "pgpui-bench-metrics", version = "=0.3.0-pled.1" }

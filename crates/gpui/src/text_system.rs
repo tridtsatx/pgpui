@@ -843,7 +843,7 @@ impl WindowTextSystem {
         let mut process_line = |line_text: SharedString, line_start, line_end| {
             font_runs.clear();
 
-            let mut decoration_runs = <Vec<DecorationRun>>::new();
+            let mut decoration_runs = SmallVec::<[DecorationRun; 1]>::new();
             let mut run_start = line_start;
             while run_start < line_end {
                 let Some(run) = runs.peek_mut() else {
@@ -862,6 +862,10 @@ impl WindowTextSystem {
                     last_run.len += run_len_within_line as u32;
                     false
                 } else {
+                    if decoration_runs.len() == 1 {
+                        // Skip the extra reallocation for three- and four-run lines.
+                        decoration_runs.reserve(3);
+                    }
                     decoration_runs.push(DecorationRun {
                         len: run_len_within_line as u32,
                         color: run.color,

@@ -28,7 +28,7 @@ GPUI is pre-1.0 and evolves actively alongside Zed and Delta, so releases can in
 * **[Get Started Guide](https://gpui.rs/get-started):** Set up your platform toolchain and open your first interactive window.
 * **[Documentation](https://gpui.rs/docs/):** Guides on entities, contexts, views and elements, actions, async, accessibility, and testing.
 * **[GPUI Rust API Docs (`docs.rs`)](https://docs.rs/gpui):** Searchable reference for every GPUI type, trait, and styling method.
-* **[Official Examples](https://github.com/zed-industries/gpui/tree/main/crates/gpui/examples):** Runnable examples covering layout, text input, virtualized lists, custom shaders, menus, and AccessKit (`cargo run -p gpui --example hello_world`).
+* **[Official Examples](https://github.com/zed-industries/gpui/tree/main/crates/gpui/examples):** Runnable examples covering layout, text input, virtualized lists, custom shaders, menus, and AccessKit (`cargo run -p pgpui --example hello_world`).
 
 ## Optional Dependency Patches
 

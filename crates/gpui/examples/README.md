@@ -3,7 +3,7 @@
 Examples can be run from the GPUI repository root:
 
 ```sh
-cargo run -p gpui --example hello_world
+cargo run -p pgpui --example hello_world
 ```
 
 ## Running in a browser
@@ -151,7 +151,7 @@ best starting point for new applications:
 - `active_state_bug` is a focused active-state reproduction.
 - `toggle_headless` starts without a display and preserves its app and todo
   entities while attaching to or detaching from Wayland or X11. Run it on Linux
-  with `cargo run -p gpui --example toggle_headless`; its stdin commands are
+  with `cargo run -p pgpui --example toggle_headless`; its stdin commands are
   `ls`, `create [message]`, `open`, `close`, and `quit`. `open` attaches to the
   display server in the process environment and opens the window; while headless,
   `open DISPLAY=:1` (or `WAYLAND_DISPLAY=… XDG_RUNTIME_DIR=…`) targets another one.

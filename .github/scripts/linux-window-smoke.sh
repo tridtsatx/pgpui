@@ -7,7 +7,7 @@ case "${1:-}" in
     *) echo "Usage: $0 x11|wayland" >&2; exit 2 ;;
 esac
 
-cargo build --locked -p gpui_platform --no-default-features --features "$1" --example platform_smoke
+cargo build --locked -p pgpui-platform --no-default-features --features "$1" --example platform_smoke
 smoke="${CARGO_TARGET_DIR:-target}/debug/examples/platform_smoke"
 
 unset DISPLAY WAYLAND_DISPLAY WAYLAND_SOCKET

@@ -38,8 +38,8 @@ Astro validates the frontmatter when it loads the chapters.
 From the repository root, build the examples and run the testing guide's tests:
 
 ```sh
-cargo build --locked -p gpui --examples
-cargo test --locked -p gpui --example testing --features test-support
+cargo build --locked -p pgpui --examples
+cargo test --locked -p pgpui --example testing --features test-support
 ```
 
 The examples need the native build dependencies for your platform.

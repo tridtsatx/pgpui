@@ -147,7 +147,7 @@ mod apple_build {
             .as_array()
             .expect("missing packages in cargo metadata")
             .iter()
-            .find(|package| package["name"].as_str() == Some("gpui"))
+            .find(|package| package["name"].as_str() == Some("pgpui"))
             .and_then(|package| package["manifest_path"].as_str())
             .expect("failed to find gpui package in cargo metadata");
         Path::new(manifest_path)

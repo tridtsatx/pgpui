@@ -1,9 +1,9 @@
 [package]
-name = "xkbcommon"
-version = "0.8.0"
+name = "pgpui-xkbcommon"
+version = "0.8.0-pled.1"
 authors = ["Remi THEBAULT <remi.thebault@gmail.com>"]
 description = "Rust bindings and wrappers for libxkbcommon, loading the C libraries at run time (patched copy of xkbcommon 0.8.0)"
-repository = "https://github.com/rust-x-bindings/xkbcommon-rs"
+repository = "https://github.com/tridtsatx/pgpui"
 license = "MIT"
 edition = "2021"
 publish = false
@@ -12,6 +12,7 @@ publish = false
 [lints]
 
 [lib]
+name = "xkbcommon"
 doctest = false
 
 [dependencies]

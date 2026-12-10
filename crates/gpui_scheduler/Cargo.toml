@@ -1,5 +1,5 @@
 [package]
-name = "gpui_scheduler"
+name = "pgpui-scheduler"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
@@ -12,6 +12,7 @@ readme = "README.md"
 workspace = true
 
 [lib]
+name = "gpui_scheduler"
 path = "src/gpui_scheduler.rs"
 doctest = false
 

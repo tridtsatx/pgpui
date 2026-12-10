@@ -942,7 +942,7 @@ mod global_element_id_tests {
     /// Frame cost of a tree of stateful elements: every one of them builds a
     /// `GlobalElementId` and looks its state up in two frames' maps.
     ///
-    /// `cargo test -p gpui --release --lib global_element_id_tests::frame_cost -- --ignored --nocapture`
+    /// `cargo test -p pgpui --release --lib global_element_id_tests::frame_cost -- --ignored --nocapture`
     #[crate::test]
     #[ignore = "prints timings; run by hand"]
     fn frame_cost(cx: &mut crate::TestAppContext) {
@@ -974,7 +974,7 @@ mod global_element_id_tests {
         }
     }
 
-    /// `cargo test -p gpui --release --lib global_element_id_tests::hash_cost -- --ignored --nocapture`
+    /// `cargo test -p pgpui --release --lib global_element_id_tests::hash_cost -- --ignored --nocapture`
     #[test]
     #[ignore = "prints timings; run by hand"]
     fn hash_cost() {

@@ -148,14 +148,14 @@ def prepare(root, cache, revision, features, timeout, environment):
     environment = dict(environment, CARGO_TARGET_DIR=str(cache / "build" / commit))
     feature_log = artifacts / "features.log"
     run(
-        ["cargo", "tree", "--locked", "-p", "gpui_platform", "--features", features,
+        ["cargo", "tree", "--locked", "-p", "pgpui-platform", "--features", features,
          "-e", "normal,build,dev,features"],
         cwd=source, environment=environment, log=feature_log, timeout=timeout,
     )
     if 'feature "test-support"' in feature_log.read_text():
         raise RuntimeError(f"benchmark graph enables test-support: {feature_log}")
     command = [
-        "cargo", "bench", "--locked", "-p", "gpui_platform", "--features", features,
+        "cargo", "bench", "--locked", "-p", "pgpui-platform", "--features", features,
         "--no-run", "--message-format=json",
     ]
     for target in TARGETS:

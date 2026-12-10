@@ -1,5 +1,5 @@
 [package]
-name = "gpui_bench_metrics"
+name = "pgpui-bench-metrics"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
@@ -12,6 +12,7 @@ readme = "README.md"
 workspace = true
 
 [lib]
+name = "gpui_bench_metrics"
 path = "src/bench_metrics.rs"
 doctest = false
 

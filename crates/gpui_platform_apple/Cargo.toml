@@ -1,5 +1,5 @@
 [package]
-name = "gpui_platform_apple"
+name = "pgpui-platform-apple"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
@@ -12,6 +12,7 @@ readme = "README.md"
 workspace = true
 
 [lib]
+name = "gpui_platform_apple"
 path = "src/gpui_platform_apple.rs"
 doctest = false
 

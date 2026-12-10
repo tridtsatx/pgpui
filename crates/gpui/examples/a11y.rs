@@ -2,9 +2,9 @@
 
 //! Accessibility (AccessKit) demo app.
 //!
-//! Run with: `cargo run -p gpui --example a11y`
+//! Run with: `cargo run -p pgpui --example a11y`
 //!
-//! Or on Linux: `cargo run -p gpui --features gpui_platform/wayland,gpui_platform/x11 --example a11y`
+//! Or on Linux: `cargo run -p pgpui --features gpui_platform/wayland,gpui_platform/x11 --example a11y`
 //!
 //! This app uses GPUI's accessibility APIs to attach structured information to
 //! the element tree, which allows assistive technology to see and interact with

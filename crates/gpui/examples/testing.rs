@@ -5,8 +5,8 @@
 //! When run normally, this displays an interactive counter window.
 //! The tests below demonstrate various GPUI testing patterns.
 //!
-//! Run the app: cargo run -p gpui --example testing
-//! Run tests:   cargo test -p gpui --example testing --features test-support
+//! Run the app: cargo run -p pgpui --example testing
+//! Run tests:   cargo test -p pgpui --example testing --features test-support
 
 #[path = "example_support/fonts.rs"]
 mod example_support;

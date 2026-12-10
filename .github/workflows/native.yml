@@ -214,5 +214,5 @@ jobs:
       - name: Check the backend in isolation
         env:
           BACKEND: ${{ matrix.backend }}
-        run: cargo check --locked -p gpui_platform --no-default-features --features "$BACKEND"
+        run: cargo check --locked -p pgpui-platform --no-default-features --features "$BACKEND"
       - *cache_stats

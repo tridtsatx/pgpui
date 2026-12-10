@@ -77,7 +77,7 @@ jobs:
         with: *cache
       - name: Build the window smoke example with MSVC
         shell: pwsh
-        run: cargo build --locked -p gpui_platform --no-default-features --example platform_smoke
+        run: cargo build --locked -p pgpui-platform --no-default-features --example platform_smoke
       - name: Open and close a window in the runner's desktop session
         timeout-minutes: 2
         shell: pwsh
@@ -122,15 +122,15 @@ jobs:
             xcodebuild -downloadComponent MetalToolchain
             xcrun --sdk macosx metal --version
           fi
-          feature_tree=$(cargo tree --locked -p gpui_platform --features bench-support -e normal,build,dev,features)
+          feature_tree=$(cargo tree --locked -p pgpui-platform --features bench-support -e normal,build,dev,features)
           if grep -F 'feature "test-support"' <<< "$feature_tree"; then
             echo 'The Metal smoke must not enable test-support.' >&2
             exit 1
           fi
-          cargo bench --locked -p gpui_platform --features bench-support --bench atlas_upload --no-run
+          cargo bench --locked -p pgpui-platform --features bench-support --bench atlas_upload --no-run
       - name: Exercise atlas uploads and validate pixels
         timeout-minutes: 5
-        run: cargo bench --locked -p gpui_platform --features bench-support --bench atlas_upload -- --test
+        run: cargo bench --locked -p pgpui-platform --features bench-support --bench atlas_upload -- --test
 
   wasm:
     if: inputs.web
@@ -155,7 +155,7 @@ jobs:
       - name: Check single-threaded Wasm on the workspace toolchain
         run: |
           rustup target add wasm32-unknown-unknown
-          cargo check --locked -p gpui_platform_web --no-default-features --target wasm32-unknown-unknown
+          cargo check --locked -p pgpui-platform-web --no-default-features --target wasm32-unknown-unknown
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e
         with:
           node-version: '24.23.0'

@@ -78,7 +78,9 @@ check_no_agpl_license_file
 git ls-files -z -- "Cargo.toml" "**/Cargo.toml" | while IFS= read -r -d '' cargo_toml; do
     check_manifest_for_agpl "$cargo_toml"
 
-    if [[ "$cargo_toml" == */Cargo.toml ]]; then
+    # third_party/ holds vendored copies that keep the license of their origin (see the LICENSE
+    # file next to each manifest); they are not first-party crates.
+    if [[ "$cargo_toml" == */Cargo.toml && "$cargo_toml" != third_party/* ]]; then
         check_license "$(dirname "$cargo_toml")"
     fi
 done

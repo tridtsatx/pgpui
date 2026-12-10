@@ -68,7 +68,7 @@ bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.p
 app_executable="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")"
 export IPHONEOS_DEPLOYMENT_TARGET
 IPHONEOS_DEPLOYMENT_TARGET="$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$app/Info.plist")"
-cargo test --locked -p gpui_platform_ios --test text_input --target "$target" --no-run \
+cargo test --locked -p pgpui-platform-ios --test text_input --target "$target" --no-run \
     --message-format=json-render-diagnostics > "$scratch/cargo.json"
 harness="$(python3 - "$scratch/cargo.json" <<'PY'
 import json

@@ -1,5 +1,5 @@
 [package]
-name = "gpui_platform_ios"
+name = "pgpui-platform-ios"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
@@ -12,6 +12,7 @@ readme = "README.md"
 workspace = true
 
 [lib]
+name = "gpui_platform_ios"
 path = "src/gpui_platform_ios.rs"
 crate-type = ["staticlib", "rlib"]
 doctest = false

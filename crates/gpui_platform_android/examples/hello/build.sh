@@ -17,7 +17,7 @@ action="${2:-}"
 : "${JAVA_HOME:=/usr/lib/jvm/java-21-openjdk}"
 export ANDROID_HOME ANDROID_NDK_HOME JAVA_HOME
 
-cargo_args=(-p gpui_platform_android_hello)
+cargo_args=(-p pgpui-platform-android-hello)
 gradle_task=assembleDebug
 apk=debug/app-debug.apk
 if [[ "$profile" == release ]]; then

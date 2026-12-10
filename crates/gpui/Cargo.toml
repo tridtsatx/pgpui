@@ -1,12 +1,11 @@
 [package]
-name = "gpui"
+name = "pgpui"
 version.workspace = true
 edition.workspace = true
-description = "Zed's GPU-accelerated UI framework"
+description = "GPU-accelerated UI framework: Pled's fork of Zed's GPUI"
 repository.workspace = true
 publish.workspace = true
 license = "Apache-2.0"
-homepage = "https://gpui.rs"
 readme = "README.md"
 keywords = ["desktop", "gui", "immediate"]
 categories = ["gui"]
@@ -57,6 +56,7 @@ hot-reload = [
 ]
 
 [lib]
+name = "gpui"
 path = "src/gpui.rs"
 
 [dependencies]

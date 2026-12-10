@@ -21,7 +21,7 @@ GPUI crates use these feature names:
 
 The `#[gpui::bench]` attribute keeps its existing name. The Cargo feature describes support consumed by benchmark targets, not the benchmark declaration itself. `gpui`'s `bench` feature is a compatibility alias kept for applications that still use it; don't use it inside the repository.
 
-`gpui_platform/bench-support` forwards to `gpui`, `gpui_platform_macos`, and `gpui_renderer_wgpu`. When adding a seam to a backend crate, add a `bench-support` feature there, forward it from `gpui_platform`, and gate the seam with `#[cfg(any(test, feature = "bench-support"))]`. Then check that `cargo tree -p gpui_platform -e normal,build,dev,features --features bench-support` contains no `test-support`.
+`gpui_platform/bench-support` forwards to `gpui`, `gpui_platform_macos`, and `gpui_renderer_wgpu`. When adding a seam to a backend crate, add a `bench-support` feature there, forward it from `gpui_platform`, and gate the seam with `#[cfg(any(test, feature = "bench-support"))]`. Then check that `cargo tree -p pgpui-platform -e normal,build,dev,features --features bench-support` contains no `test-support`.
 
 GPUI's own GPUI benchmarks live in `crates/gpui_platform/benches`. Declare new ones there with `harness = false` and `required-features = ["bench-support"]`.
 

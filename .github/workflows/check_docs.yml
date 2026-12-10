@@ -40,4 +40,4 @@ jobs:
         with: { persist-credentials: false }
       - uses: ./.github/actions/linux-deps
       - name: Run the testing guide example
-        run: cargo test --locked -p gpui --example testing --features test-support
+        run: cargo test --locked -p pgpui --example testing --features test-support

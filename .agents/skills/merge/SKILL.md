@@ -96,7 +96,7 @@ Scale the checks to what the change touches. These mirror
     `cargo test --locked`.
   - Follow `AGENTS.md`: build or test on the affected platform target, and
     check `x11` and `wayland` independently when touching Linux feature gates,
-    e.g. `cargo check --locked -p gpui_platform --no-default-features --features x11`.
+    e.g. `cargo check --locked -p pgpui-platform --no-default-features --features x11`.
     If you can't build for the affected target here, record it as a testing
     gap.
 - Docs changes (`docs/`): `npx --yes prettier@3.5.0 --check src/` from `docs/`

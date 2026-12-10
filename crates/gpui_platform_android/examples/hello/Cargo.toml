@@ -1,5 +1,5 @@
 [package]
-name = "gpui_platform_android_hello"
+name = "pgpui-platform-android-hello"
 version.workspace = true
 edition.workspace = true
 publish = false

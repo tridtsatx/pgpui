@@ -79,7 +79,9 @@ pathfinder_geometry = { workspace = true, optional = true }
 smallvec.workspace = true
 thiserror.workspace = true
 
-[target.'cfg(any(target_os = "macos", target_os = "ios"))'.build-dependencies]
+# Unconditional: a target cfg on build-dependencies is matched against the host, which breaks
+# cross-checking from Linux. The crate itself is only pulled in for Apple targets.
+[build-dependencies]
 cbindgen.workspace = true
 serde_json.workspace = true
 

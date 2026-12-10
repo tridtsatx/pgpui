@@ -9,8 +9,14 @@ fn main() {
         return;
     }
 
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
-    apple_build::run();
+    // The *target* OS decides, not the host's `cfg!`: this crate is only built for Apple
+    // targets, but the build script may run on a Linux host (cross-checking with zig).
+    if matches!(
+        std::env::var("CARGO_CFG_TARGET_OS").as_deref(),
+        Ok("macos" | "ios")
+    ) {
+        apple_build::run();
+    }
 }
 
 fn write_placeholder_shaders() {
@@ -22,7 +28,6 @@ fn write_placeholder_shaders() {
     }
 }
 
-#[cfg(any(target_os = "macos", target_os = "ios"))]
 mod apple_build {
     #[cfg(not(feature = "runtime_shaders"))]
     use std::ffi::OsString;

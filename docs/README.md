@@ -19,7 +19,7 @@ npx --yes prettier@3.5.0 --check src/
 
 ## Page metadata
 
-Start each chapter with YAML frontmatter as shown in the [writing guide](AGENTS.md).
+Start each chapter with YAML frontmatter as shown in the [writing guide](WRITING.md).
 Both `title` and `description` are required and must be nonempty strings. `title`
 sets the browser tab title, while the H1 in Markdown sets the visible heading.
 `description` sets the page's HTML meta description.
@@ -39,6 +39,6 @@ installs on Ubuntu.
 
 ## Add a chapter
 
-See the [writing guide](AGENTS.md) before adding a chapter. Add pages to
+See the [writing guide](WRITING.md) before adding a chapter. Add pages to
 [`src/SUMMARY.md`](src/SUMMARY.md) with paths relative to that file. A summary
 that links to a missing chapter fails the mdBook build.

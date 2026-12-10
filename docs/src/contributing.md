@@ -13,7 +13,7 @@ To propose a framework change, follow the
 ## Change the book {#change-the-book}
 
 Read the
-[writing guide](https://github.com/tridtsatx/pgpui/blob/main/docs/AGENTS.md)
+[writing guide](https://github.com/tridtsatx/pgpui/blob/main/docs/WRITING.md)
 before editing a chapter in `docs/src/`. Chapters draw on the framework examples
 in `crates/gpui/examples/`. Edit the Quick Start's two standalone programs
 directly in `docs/src/quick-start.md`.

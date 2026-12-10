@@ -41,7 +41,7 @@ khronos-egl = { git = "https://github.com/zed-industries/khronos-egl", rev = "42
 
 ## Docs and examples
 
-The upstream guides are in [`docs/src`](docs/src) as Markdown, and the runnable examples are in [`crates/gpui/examples`](crates/gpui/examples) (`cargo run -p pgpui --example hello_world`). The build guide is in [`docs/src/installation.md`](docs/src/installation.md). The API reference for the upstream release is on [docs.rs/gpui](https://docs.rs/gpui). `AGENTS.md` lists the rules that keep the platform backends consistent.
+The upstream guides are in [`docs/src`](docs/src) as Markdown, and the runnable examples are in [`crates/gpui/examples`](crates/gpui/examples) (`cargo run -p pgpui --example hello_world`). The build guide is in [`docs/src/installation.md`](docs/src/installation.md). The API reference for the upstream release is on [docs.rs/gpui](https://docs.rs/gpui).
 
 ## License
 

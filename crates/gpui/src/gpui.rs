@@ -27,6 +27,7 @@ pub mod profiler;
 #[macro_use]
 mod action;
 mod app;
+#[cfg_attr(feature = "bench-support", doc(hidden))]
 mod arena;
 mod asset_cache;
 mod assets;
@@ -96,6 +97,8 @@ pub use test::*;
 /// Do not touch, here be dragons for use by gpui_macros and such.
 #[doc(hidden)]
 pub mod private {
+    #[cfg(feature = "bench-support")]
+    pub use crate::arena::Arena;
     pub use anyhow;
     #[cfg(feature = "bench-support")]
     pub use criterion;

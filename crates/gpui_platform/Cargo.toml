@@ -31,6 +31,12 @@ no-system-fonts = ["gpui_platform_linux/no-system-fonts"]
 x11 = ["gpui_platform_linux/x11"]
 
 [[bench]]
+name = "arena"
+path = "../gpui/benches/arena.rs"
+harness = false
+required-features = ["bench-support"]
+
+[[bench]]
 name = "atlas_upload"
 harness = false
 required-features = ["bench-support"]

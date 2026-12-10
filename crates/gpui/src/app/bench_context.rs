@@ -1622,11 +1622,7 @@ mod tests {
         run_task_to_completion(&foreground_executor, task);
 
         let events = trace_scope.finish();
-        assert!(
-            events.frame_events.is_empty(),
-            "no window was involved, so no frame events should be recorded"
-        );
-
+        // Frame events are process-wide and can belong to concurrently running tests.
         let report = BenchReport::default();
         report.record_foreground_events(events.foreground_events());
 

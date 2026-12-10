@@ -85,6 +85,9 @@ pub struct Arena {
     current_chunk_index: usize,
     chunk_size: NonZeroUsize,
     scope_depth: usize,
+    cold_clears: usize,
+    recent_chunk_usage: usize,
+    recent_element_usage: usize,
 }
 
 impl Drop for Arena {
@@ -103,6 +106,9 @@ impl Arena {
             current_chunk_index: 0,
             chunk_size,
             scope_depth: 0,
+            cold_clears: 0,
+            recent_chunk_usage: 0,
+            recent_element_usage: 0,
         }
     }
 
@@ -138,6 +144,7 @@ impl Arena {
     /// deferred: the outer draw's own clear will drop both draws' allocations.
     pub fn clear(&mut self) {
         if self.scope_depth == 0 {
+            self.trim_unused_capacity();
             self.force_clear();
         } else {
             log::debug!(
@@ -147,14 +154,42 @@ impl Arena {
         }
     }
 
+    fn trim_unused_capacity(&mut self) {
+        let used_chunks = self.current_chunk_index + 1;
+        let used_elements = self.elements.len();
+        if used_chunks.saturating_mul(2) < self.chunks.len()
+            || used_elements.saturating_mul(4) < self.elements.capacity()
+        {
+            self.cold_clears += 1;
+            self.recent_chunk_usage = self.recent_chunk_usage.max(used_chunks);
+            self.recent_element_usage = self.recent_element_usage.max(used_elements);
+            if self.cold_clears < 120 {
+                return;
+            }
+            self.chunks
+                .truncate(self.recent_chunk_usage.saturating_mul(2).max(1));
+            self.chunks.shrink_to_fit();
+            self.elements
+                .shrink_to(self.recent_element_usage.saturating_mul(2));
+        }
+        self.cold_clears = 0;
+        self.recent_chunk_usage = 0;
+        self.recent_element_usage = 0;
+    }
+
     fn force_clear(&mut self) {
         self.valid.set(false);
-        self.valid = Rc::new(Cell::new(true));
         self.elements.clear();
         for chunk_index in 0..=self.current_chunk_index {
             self.chunks[chunk_index].reset();
         }
         self.current_chunk_index = 0;
+        // Nested ArenaBoxes release the validity flag while their owners are dropped.
+        if let Some(valid) = Rc::get_mut(&mut self.valid) {
+            valid.set(true);
+        } else {
+            self.valid = Rc::new(Cell::new(true));
+        }
     }
 
     #[inline(always)]
@@ -180,10 +215,12 @@ impl Arena {
         };
 
         unsafe { inner_writer(ptr.cast(), f) };
-        self.elements.push(ArenaElement {
-            value: ptr,
-            drop: drop::<T>,
-        });
+        if std::mem::needs_drop::<T>() {
+            self.elements.push(ArenaElement {
+                value: ptr,
+                drop: drop::<T>,
+            });
+        }
 
         ArenaBox {
             ptr: ptr.cast(),
@@ -397,5 +434,86 @@ mod tests {
         arena.begin_scope();
         arena.end_scope();
         arena.end_scope();
+    }
+
+    #[test]
+    fn test_cleared_handles_stay_invalid_across_generations() {
+        let mut arena = Arena::new(1024);
+        let stale = arena.alloc(|| [1_u64, 2]).map(|values| &mut values[1]);
+        arena.clear();
+
+        for value in 3..6 {
+            assert_eq!(*arena.alloc(|| value), value);
+            arena.clear();
+            assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| *stale)).is_err());
+        }
+    }
+
+    #[test]
+    fn test_clear_invalidates_handles_before_running_destructors() {
+        struct Owner {
+            child: ArenaBox<u64>,
+            invalidated: Rc<Cell<bool>>,
+        }
+
+        impl Drop for Owner {
+            fn drop(&mut self) {
+                self.invalidated.set(
+                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| *self.child)).is_err(),
+                );
+            }
+        }
+
+        let invalidated = Rc::new(Cell::new(false));
+        let mut arena = Arena::new(1024);
+        let child = arena.alloc(|| 42);
+        arena.alloc(|| Owner {
+            child,
+            invalidated: invalidated.clone(),
+        });
+        arena.clear();
+        assert!(invalidated.get());
+        assert_eq!(*arena.alloc(|| 7_u64), 7);
+    }
+
+    #[test]
+    fn trims_cold_capacity_without_discarding_the_warm_working_set() {
+        let mut arena = Arena::new(64);
+        for value in 0..1024 {
+            arena.alloc(|| value);
+        }
+        let peak_capacity = arena.capacity();
+        arena.clear();
+
+        for _ in 0..119 {
+            arena.alloc(|| 1_u64);
+            arena.clear();
+        }
+        assert_eq!(arena.capacity(), peak_capacity);
+
+        arena.alloc(|| 2_u64);
+        arena.clear();
+        assert!(arena.capacity() <= 128);
+
+        let warm_capacity = arena.capacity();
+        for _ in 0..240 {
+            let value = arena.alloc(|| 3_u64);
+            assert_eq!(*value, 3);
+            arena.clear();
+        }
+        assert_eq!(arena.capacity(), warm_capacity);
+    }
+
+    #[test]
+    fn trims_cold_drop_metadata_even_when_chunks_did_not_grow() {
+        let mut arena = Arena::new(64 * 1024);
+        for _ in 0..1024 {
+            arena.alloc(String::new);
+        }
+        arena.clear();
+        for _ in 0..120 {
+            arena.clear();
+        }
+        assert!(arena.elements.capacity() <= 2);
     }
 }

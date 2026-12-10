@@ -1,10 +1,9 @@
 # Working on pgpui
 
-pgpui is Pled's fork of GPUI, kept for Pled Harness and Pled IDE (see the [README](README.md)). These notes are for changes to this repository.
+pgpui is Pled's fork of GPUI, kept for Pled Harness and Pled IDE (see the [README](README.md)). These notes are for changes to this repository. If an AI writes your code and you could not defend it line by line, read [FORVIBECODERS.md](FORVIBECODERS.md) instead: an audit is the way to help.
 
 ## Before you start
 
-- Read [AGENTS.md](AGENTS.md): it lists the traps that past changes fell into, for the public API, the platform backends, unsafe code and rendering.
 - Build the platform you change and run an example that exercises the change. The [installation guide](docs/src/installation.md) lists the system dependencies, and the [testing guide](docs/src/concepts/testing.md) explains how GPUI tests are written. For a Linux change, check `x11` and `wayland` independently.
 - A larger feature starts from the [feature process](docs/feature-process.md): the context, integration points and design decisions to cover.
 

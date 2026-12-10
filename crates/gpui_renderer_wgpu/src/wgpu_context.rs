@@ -490,8 +490,54 @@ impl WgpuContext {
 
     #[cfg(not(target_family = "wasm"))]
     pub fn instance(display: Option<Box<dyn wgpu::wgt::WgpuHasDisplayHandle>>) -> wgpu::Instance {
+        Self::instance_with_backends(wgpu::Backends::VULKAN | wgpu::Backends::GL, display)
+    }
+
+    /// Creates the context together with the window surface it was proven against.
+    ///
+    /// A Vulkan-only instance with hardware adapters is tried first: an instance that
+    /// includes GL initializes EGL, which on Mesa maps gallium and libLLVM (~30 MB resident)
+    /// even when the adapter finally chosen is Vulkan. When no hardware Vulkan adapter can
+    /// drive the surface, selection falls back to Vulkan + GL with the caller's software
+    /// policy, which is exactly the single-instance behaviour from before.
+    #[cfg(not(target_family = "wasm"))]
+    pub fn new_for_surface(
+        display: impl Fn() -> Option<Box<dyn wgpu::wgt::WgpuHasDisplayHandle>>,
+        create_surface: impl Fn(&wgpu::Instance) -> anyhow::Result<wgpu::Surface<'static>>,
+        config: &WgpuSurfaceConfig,
+        compositor_gpu: Option<CompositorGpuHint>,
+        reject_software: bool,
+    ) -> anyhow::Result<(Self, wgpu::Surface<'static>)> {
+        let attempt = |instance: wgpu::Instance, reject_software: bool| {
+            let surface = create_surface(&instance)?;
+            let context = Self::new_with_options(
+                instance,
+                &surface,
+                config,
+                compositor_gpu,
+                reject_software,
+            )?;
+            anyhow::Ok((context, surface))
+        };
+        let vulkan = Self::instance_with_backends(wgpu::Backends::VULKAN, display());
+        match attempt(vulkan, true) {
+            Ok(created) => Ok(created),
+            Err(error) => {
+                log::info!(
+                    "No hardware Vulkan adapter drives this surface ({error:#}); trying Vulkan and GL"
+                );
+                attempt(Self::instance(display()), reject_software)
+            }
+        }
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    fn instance_with_backends(
+        backends: wgpu::Backends,
+        display: Option<Box<dyn wgpu::wgt::WgpuHasDisplayHandle>>,
+    ) -> wgpu::Instance {
         wgpu::Instance::new(wgpu::InstanceDescriptor {
-            backends: wgpu::Backends::VULKAN | wgpu::Backends::GL,
+            backends,
             flags: wgpu::InstanceFlags::default(),
             backend_options: wgpu::BackendOptions::default(),
             memory_budget_thresholds: wgpu::MemoryBudgetThresholds::default(),

@@ -1204,6 +1204,33 @@ async fn run_open_commands(
     false
 }
 
+/// The local path a `file://` URI names; `None` for any other URI.
+fn local_file_path(uri: &str) -> Option<std::path::PathBuf> {
+    url::Url::parse(uri)
+        .ok()
+        .filter(|url| url.scheme() == "file")
+        .and_then(|url| url.to_file_path().ok())
+}
+
+/// Opens `uri` through the OpenURI portal. The portal's `OpenURI` refuses `file://` URIs (its
+/// documentation says to use `OpenFile`), so a local file is opened by descriptor instead.
+#[cfg(any(feature = "wayland", feature = "x11"))]
+async fn open_with_portal(
+    uri: &ashpd::Uri,
+    activation_token: Option<String>,
+) -> Result<(), ashpd::Error> {
+    let request = ashpd::desktop::open_uri::OpenFileRequest::default()
+        .activation_token(activation_token.map(ashpd::ActivationToken::from));
+    let request = match local_file_path(uri.as_str()) {
+        Some(path) => {
+            let file = File::open(&path).map_err(ashpd::Error::IO)?;
+            request.send_file(&file).await?
+        }
+        None => request.send_uri(uri).await?,
+    };
+    request.response()
+}
+
 #[cfg(any(feature = "wayland", feature = "x11"))]
 pub(super) fn open_uri_internal(
     executor: BackgroundExecutor,
@@ -1221,12 +1248,7 @@ pub(super) fn open_uri_internal(
                 )
                 .await;
                 if !opened {
-                    match ashpd::desktop::open_uri::OpenFileRequest::default()
-                        .activation_token(activation_token.map(ashpd::ActivationToken::from))
-                        .send_uri(&uri)
-                        .await
-                        .and_then(|e| e.response())
-                    {
+                    match open_with_portal(&uri, activation_token).await {
                         Ok(()) => {}
                         Err(ashpd::Error::Response(ashpd::desktop::ResponseError::Cancelled)) => {}
                         Err(e) => {
@@ -2019,6 +2041,23 @@ mod tests {
             writer.join().unwrap();
             assert_eq!(bytes, payload);
         }
+    }
+}
+
+#[cfg(test)]
+mod open_uri_tests {
+    use std::path::PathBuf;
+
+    use super::local_file_path;
+
+    #[test]
+    fn only_file_uris_name_a_local_file() {
+        assert_eq!(
+            local_file_path("file:///tmp/a%20b/%D0%B8%D0%B3%D1%80%D0%B0.html"),
+            Some(PathBuf::from("/tmp/a b/игра.html"))
+        );
+        assert_eq!(local_file_path("http://localhost:8080/index.html"), None);
+        assert_eq!(local_file_path("mailto:a@b.c"), None);
     }
 }
 

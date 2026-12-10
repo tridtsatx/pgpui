@@ -27,6 +27,7 @@ test-support = ["gpui/test-support", "gpui_platform_macos/test-support", "gpui_p
 screen-capture = ["gpui/screen-capture", "gpui_platform_macos/screen-capture", "gpui_platform_windows/screen-capture", "gpui_platform_linux/screen-capture"]
 runtime_shaders = ["gpui_platform_macos/runtime_shaders", "gpui_platform_ios/runtime_shaders"]
 wayland = ["gpui_platform_linux/wayland"]
+no-system-fonts = ["gpui_platform_linux/no-system-fonts"]
 x11 = ["gpui_platform_linux/x11"]
 
 [[bench]]

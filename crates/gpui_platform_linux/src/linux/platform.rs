@@ -126,8 +126,15 @@ impl LinuxCommon {
         let (main_sender, main_receiver) = PriorityQueueCalloopReceiver::new();
         let (power_sender, power_receiver) = calloop::channel::channel();
 
-        #[cfg(any(feature = "wayland", feature = "x11"))]
+        #[cfg(all(
+            any(feature = "wayland", feature = "x11"),
+            not(feature = "no-system-fonts")
+        ))]
         let text_system = Arc::new(crate::linux::CosmicTextSystem::new("IBM Plex Sans"));
+        #[cfg(all(any(feature = "wayland", feature = "x11"), feature = "no-system-fonts"))]
+        let text_system = Arc::new(crate::linux::CosmicTextSystem::new_without_system_fonts(
+            "IBM Plex Sans",
+        ));
         #[cfg(not(any(feature = "wayland", feature = "x11")))]
         let text_system = Arc::new(gpui::NoopTextSystem::new());
 

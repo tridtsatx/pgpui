@@ -18,6 +18,9 @@ doctest = false
 [features]
 default = ["wayland", "x11"]
 test-support = ["gpui/test-support"]
+# Only fonts the app registers with `TextSystem::add_fonts`: no fontconfig scan, no system
+# fallback (a missing glyph renders as tofu instead of opening every installed font).
+no-system-fonts = []
 wayland = [
     "dep:accesskit_unix",
     "gpui_renderer_wgpu",

@@ -155,10 +155,20 @@ impl WindowsWindowInner {
             WM_SETCURSOR => self.handle_set_cursor(handle, lparam),
             WM_SETTINGCHANGE => self.handle_system_settings_changed(handle, wparam, lparam),
             WM_INPUTLANGCHANGE => self.handle_input_language_changed(),
-            WM_SHOWWINDOW => self.handle_window_visibility_changed(handle, wparam),
+            WM_SHOWWINDOW | WM_GPUI_PRESENTABILITY_CHANGED => {
+                self.report_visibility();
+                None
+            }
+            WM_WINDOWPOSCHANGED => {
+                // ShowWindow can skip WM_SHOWWINDOW (e.g. SW_SHOWMAXIMIZED).
+                let flags = unsafe { (*(lparam.0 as *const WINDOWPOS)).flags };
+                if flags.contains(SWP_SHOWWINDOW) || flags.contains(SWP_HIDEWINDOW) {
+                    self.report_visibility();
+                }
+                None
+            }
             DM_POINTERHITTEST => self.handle_dm_pointer_hit_test(wparam),
             WM_GETOBJECT => self.handle_wm_getobject(wparam, lparam),
-            WM_GPUI_PRESENTABILITY_CHANGED => self.handle_presentability_changed(wparam),
             WM_GPUI_CURSOR_STYLE_CHANGED | WM_GPUI_FORCE_UPDATE_WINDOW => {
                 self.handle_gpui_events(handle, msg, wparam, lparam)
             }
@@ -227,12 +237,8 @@ impl WindowsWindowInner {
         // reads `IsIconic` at delivery, so one call covers both directions.
         self.report_visibility();
 
-        // Don't resize the renderer when the window is minimized, but record that it was minimized so
-        // that on restore the swap chain can be recreated via `update_drawable_size_even_if_unchanged`.
         if wparam.0 == SIZE_MINIMIZED as usize {
-            self.state
-                .restore_from_minimized
-                .set(self.state.callbacks.request_frame.take());
+            self.frames.set_visible(false);
             return Some(0);
         }
 
@@ -240,33 +246,17 @@ impl WindowsWindowInner {
         let height = lparam.hiword().max(1) as i32;
         let new_size = size(DevicePixels(width), DevicePixels(height));
 
-        let scale_factor = self.state.scale_factor.get();
-        let mut should_resize_renderer = false;
-        if let Some(restore_from_minimized) = self.state.restore_from_minimized.take() {
-            self.state
-                .callbacks
-                .request_frame
-                .set(Some(restore_from_minimized));
-        } else {
-            should_resize_renderer = true;
-        }
-
-        self.handle_size_change(new_size, scale_factor, should_resize_renderer);
+        self.handle_size_change(new_size, self.state.scale_factor.get());
         Some(0)
     }
 
-    fn handle_size_change(
-        &self,
-        device_size: Size<DevicePixels>,
-        scale_factor: f32,
-        should_resize_renderer: bool,
-    ) {
+    fn handle_size_change(&self, device_size: Size<DevicePixels>, scale_factor: f32) {
         let new_logical_size = device_size.to_pixels(scale_factor);
 
         self.state.logical_size.set(new_logical_size);
-        if should_resize_renderer {
-            self.state.renderer.borrow_mut().resize(device_size);
-        }
+        self.state.renderer.borrow_mut().resize(device_size);
+        self.state.needs_present.set(true);
+        self.frames.request();
         if let Some(mut callback) = self.state.callbacks.resize.take() {
             callback(new_logical_size, scale_factor);
             self.state.callbacks.resize.set(Some(callback));
@@ -883,6 +873,7 @@ impl WindowsWindowInner {
 
         let is_maximized = self.state.is_maximized();
         let new_scale_factor = new_dpi / USER_DEFAULT_SCREEN_DPI as f32;
+        self.frames.request();
         self.state.scale_factor.set(new_scale_factor);
         self.state.border_offset.update(handle).log_err();
 
@@ -919,7 +910,7 @@ impl WindowsWindowInner {
                 // SetWindowPos may not send WM_SIZE for maximized windows in some cases,
                 // so we manually update the size to ensure proper rendering
                 let device_size = size(DevicePixels(width), DevicePixels(height));
-                self.handle_size_change(device_size, new_scale_factor, true);
+                self.handle_size_change(device_size, new_scale_factor);
             }
         } else {
             // For non-maximized windows, use the suggested RECT from the system
@@ -948,6 +939,9 @@ impl WindowsWindowInner {
     }
 
     fn handle_display_change_msg(self: &Rc<Self>, handle: HWND) -> Option<isize> {
+        self.report_visibility();
+        self.state.needs_present.set(true);
+        self.frames.request();
         let new_monitor = unsafe { MonitorFromWindow(handle, MONITOR_DEFAULTTONULL) };
         if new_monitor.is_invalid() {
             log::error!("No monitor detected!");
@@ -1279,29 +1273,6 @@ impl WindowsWindowInner {
         Some(0)
     }
 
-    fn handle_window_visibility_changed(
-        self: &Rc<Self>,
-        handle: HWND,
-        wparam: WPARAM,
-    ) -> Option<isize> {
-        self.report_visibility();
-        if wparam.0 == 1 {
-            self.draw_window(handle, false);
-        }
-        None
-    }
-
-    /// The vsync thread saw the window become presentable or stop being so.
-    /// Cloaking, e.g. switching virtual desktops, sends the window no message
-    /// of its own.
-    fn handle_presentability_changed(self: &Rc<Self>, wparam: WPARAM) -> Option<isize> {
-        if wparam.0 != self.validation_number {
-            return None;
-        }
-        self.report_visibility();
-        Some(0)
-    }
-
     // The window procedure can run while GPUI is updating this window (e.g.
     // `ShowWindow` from an action handler), so deliver observers after that
     // update completes, as activation does. The state is read at delivery so
@@ -1314,10 +1285,16 @@ impl WindowsWindowInner {
         self.executor
             .spawn(async move {
                 let visibility = this.visibility();
+                this.frames.set_visible(visibility.is_visible());
                 if this.state.last_visibility.get() == Some(visibility) {
                     return;
                 }
                 this.state.last_visibility.set(Some(visibility));
+                if visibility.is_visible() {
+                    this.state.needs_present.set(true);
+                } else {
+                    this.state.frame_signal.take();
+                }
                 if let Some(mut callback) = this.state.callbacks.visibility_change.take() {
                     callback(visibility);
                     this.state.callbacks.visibility_change.set(Some(callback));
@@ -1366,28 +1343,32 @@ impl WindowsWindowInner {
 
     fn handle_dm_pointer_hit_test(&self, wparam: WPARAM) -> Option<isize> {
         self.state.direct_manipulation.on_pointer_hit_test(wparam);
+        self.frames.request();
         None
     }
 
     #[inline]
     fn draw_window(&self, handle: HWND, force_render: bool) -> Option<isize> {
+        // Validate before dispatch: a nested pump must not see the same region,
+        // and a wake during the callback must survive this paint.
+        unsafe { ValidateRect(Some(handle), None).ok().log_err() };
+        if force_render {
+            self.state.force_render_pending.set(true);
+        }
         let Some(_guard) = self.state.draw_coordinator.try_begin_draw() else {
             log::debug!("deferring re-entrant draw of window {handle:?}");
-            if force_render {
-                self.state.force_render_pending.set(true);
-            }
-            // Validate the region so a nested message pump doesn't keep
-            // re-dispatching WM_PAINT for the still-invalid region in a busy
-            // loop until the in-progress draw unwinds. The vsync thread
-            // re-invalidates every window on each vsync (see
-            // `begin_vsync_thread`), so the deferred frame still gets drawn,
-            // at most one vsync late.
-            unsafe { ValidateRect(Some(handle), None).ok().log_err() };
+            self.frames.defer_paint();
             return Some(0);
         };
-        let mut request_frame = self.state.callbacks.request_frame.take()?;
+        if !self.frames.begin_paint() {
+            return Some(0);
+        }
+        let Some(mut request_frame) = self.state.callbacks.request_frame.take() else {
+            self.frames.end_paint();
+            return Some(0);
+        };
 
-        self.state.direct_manipulation.update();
+        let manipulating = self.state.direct_manipulation.update();
 
         let events = self.state.direct_manipulation.drain_events();
         if !events.is_empty() {
@@ -1399,7 +1380,7 @@ impl WindowsWindowInner {
             }
         }
 
-        let force_render = force_render || self.state.force_render_pending.take();
+        let force_render = self.state.force_render_pending.take();
         if force_render {
             // Re-enable drawing after a device loss recovery. The forced render
             // will rebuild the scene with fresh atlas textures.
@@ -1410,7 +1391,7 @@ impl WindowsWindowInner {
             |(at, source)| (Some(at), source),
         );
         request_frame(RequestFrameOptions {
-            require_presentation: false,
+            require_presentation: self.state.needs_present.get(),
             force_render,
             signal_at,
             signal_source,
@@ -1418,7 +1399,10 @@ impl WindowsWindowInner {
 
         self.state.callbacks.request_frame.set(Some(request_frame));
         self.update_ime_enabled(handle);
-        unsafe { ValidateRect(Some(handle), None).ok().log_err() };
+        if manipulating || self.state.force_render_pending.get() {
+            self.frames.request();
+        }
+        self.frames.end_paint();
 
         Some(0)
     }

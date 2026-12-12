@@ -105,9 +105,13 @@ impl DirectManipulationHandler {
         }
     }
 
-    pub fn update(&self) {
+    pub fn update(&self) -> bool {
         unsafe {
             self.update_manager.Update(None).log_err();
+            matches!(
+                self.viewport.GetStatus().log_err(),
+                Some(DIRECTMANIPULATION_RUNNING | DIRECTMANIPULATION_INERTIA)
+            )
         }
     }
 
@@ -133,7 +137,10 @@ enum GestureKind {
     Pinch,
 }
 
-#[windows_core::implement(IDirectManipulationViewportEventHandler)]
+#[windows_core::implement(
+    IDirectManipulationViewportEventHandler,
+    IDirectManipulationInteractionEventHandler
+)]
 struct DirectManipulationEventHandler {
     window: HWND,
     scale_factor: Rc<Cell<f32>>,
@@ -201,6 +208,20 @@ impl DirectManipulationEventHandler {
             let _ = ScreenToClient(self.window, &mut point);
             logical_point(point.x as f32, point.y as f32, scale_factor)
         }
+    }
+}
+
+impl IDirectManipulationInteractionEventHandler_Impl for DirectManipulationEventHandler_Impl {
+    fn OnInteraction(
+        &self,
+        _viewport: windows_core::Ref<'_, IDirectManipulationViewport2>,
+        interaction: DIRECTMANIPULATION_INTERACTION_TYPE,
+    ) -> windows_core::Result<()> {
+        // The touchpad hit test may precede the start of the actual gesture.
+        if interaction == DIRECTMANIPULATION_INTERACTION_BEGIN {
+            unsafe { InvalidateRect(Some(self.window), None, false).ok()? };
+        }
+        Ok(())
     }
 }
 

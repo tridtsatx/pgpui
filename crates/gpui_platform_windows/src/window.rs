@@ -29,6 +29,7 @@ use windows::{
 };
 
 use crate::direct_manipulation::DirectManipulationHandler;
+use crate::frame_loop::FrameDemand;
 use crate::graphics::{GraphicsRenderer, GraphicsSession};
 use crate::*;
 use gpui::*;
@@ -54,7 +55,7 @@ pub struct WindowsWindowState {
     pub appearance: Cell<WindowAppearance>,
     pub background_appearance: Cell<WindowBackgroundAppearance>,
     pub scale_factor: Cell<f32>,
-    pub restore_from_minimized: Cell<Option<Box<dyn FnMut(RequestFrameOptions)>>>,
+    pub needs_present: Cell<bool>,
 
     pub callbacks: Callbacks,
     pub frame_signal: Arc<PlatformFrameSignal>,
@@ -94,6 +95,7 @@ pub struct WindowsWindowState {
 }
 
 pub(crate) struct WindowsWindowInner {
+    pub(crate) frames: Arc<FrameDemand>,
     hwnd: HWND,
     platform: Weak<WindowsPlatformInner>,
     pub(crate) destroyed: Cell<bool>,
@@ -143,7 +145,6 @@ impl WindowsWindowState {
             size: logical_size,
         };
         let border_offset = WindowBorderOffset::default();
-        let restore_from_minimized = None;
         let font_params = system_font_rendering_params();
         #[cfg(feature = "d3d11")]
         let font_params = font_params.into();
@@ -170,7 +171,7 @@ impl WindowsWindowState {
             appearance: Cell::new(appearance),
             background_appearance: Cell::new(WindowBackgroundAppearance::Opaque),
             scale_factor: Cell::new(scale_factor),
-            restore_from_minimized: Cell::new(restore_from_minimized),
+            needs_present: Cell::new(true),
             min_size,
             callbacks,
             frame_signal: Arc::new(PlatformFrameSignal::new()),
@@ -259,6 +260,7 @@ impl WindowsWindowState {
 
 impl WindowsWindowInner {
     pub(crate) fn unregister(&self) {
+        self.frames.set_visible(false);
         if let Some(platform) = self.platform.upgrade() {
             platform.unregister_window(self.hwnd);
         }
@@ -290,6 +292,7 @@ impl WindowsWindowInner {
 
         Ok(Rc::new(Self {
             hwnd,
+            frames: context.frames.clone(),
             platform: context.platform.clone(),
             destroyed: Cell::new(false),
             dialog_owner: crate::dialog::DialogOwner::new(hwnd),
@@ -420,6 +423,7 @@ pub(crate) struct Callbacks {
 }
 
 struct WindowCreateContext {
+    frames: Arc<FrameDemand>,
     inner: Option<Result<Rc<WindowsWindowInner>>>,
     handle: AnyWindowHandle,
     hide_title_bar: bool,
@@ -456,6 +460,7 @@ impl WindowsWindow {
         }
 
         let WindowCreationInfo {
+            frames,
             icon,
             executor,
             current_cursor,
@@ -533,6 +538,7 @@ impl WindowsWindow {
         .context("failed to find any monitor")?;
         let appearance = system_appearance().unwrap_or_default();
         let mut context = WindowCreateContext {
+            frames,
             inner: None,
             handle,
             hide_title_bar,
@@ -989,8 +995,22 @@ impl PlatformWindow for WindowsWindow {
         self.state.is_fullscreen()
     }
 
+    fn schedule_frame(&self) {
+        self.frames.request();
+    }
+
+    fn frame_waker(&self) -> Option<Rc<dyn Fn()>> {
+        let frames = Arc::downgrade(&self.frames);
+        Some(Rc::new(move || {
+            if let Some(frames) = frames.upgrade() {
+                frames.request();
+            }
+        }))
+    }
+
     fn on_request_frame(&self, callback: Box<dyn FnMut(RequestFrameOptions)>) {
         self.state.callbacks.request_frame.set(Some(callback));
+        self.frames.set_visible(self.visibility().is_visible());
     }
 
     fn on_input(&self, callback: Box<dyn FnMut(PlatformInput) -> DispatchEventResult>) {
@@ -1006,10 +1026,9 @@ impl PlatformWindow for WindowsWindow {
     }
 
     fn on_visibility_change(&self, callback: Box<dyn FnMut(WindowVisibility)>) {
-        self.inner
-            .state
-            .last_visibility
-            .set(Some(self.inner.visibility()));
+        let visibility = self.inner.visibility();
+        self.frames.set_visible(visibility.is_visible());
+        self.state.last_visibility.set(Some(visibility));
         self.inner
             .state
             .callbacks
@@ -1062,11 +1081,19 @@ impl PlatformWindow for WindowsWindow {
     }
 
     fn draw(&self, scene: &Scene) {
-        self.state
+        self.frames.did_draw();
+        self.state.needs_present.set(false);
+        if self
+            .state
             .renderer
             .borrow_mut()
             .draw(scene, self.state.background_appearance.get())
-            .log_err();
+            .log_err()
+            .is_none()
+        {
+            // Even the last frame before parking can discover device loss.
+            self.frames.wake_worker();
+        }
     }
 
     #[cfg(feature = "test-support")]
@@ -1450,7 +1477,7 @@ enum WindowOpenState {
     Windowed,
 }
 
-const WINDOW_CLASS_NAME: PCWSTR = w!("Zed::Window");
+pub(crate) const WINDOW_CLASS_NAME: PCWSTR = w!("Zed::Window");
 
 fn register_window_class(icon_handle: HICON) {
     static ONCE: Once = Once::new();

@@ -59,6 +59,7 @@ renames **Unreleased** to the version and date, and starts a new empty
 
 ### Fixed
 
+- pgpui-platform-windows: Idle windows no longer wake the application at the monitor's refresh rate.
 - pgpui-platform-linux: Idle X11 windows no longer wake the main thread at the monitor's refresh rate.
 - pgpui-platform-macos: On macOS versions before 14, idle windows stop requesting display refreshes.
 - gpui: `#[gpui::bench]`, `bench_group!`, and `bench_main!` reach Criterion through gpui, so a benchmark crate no longer needs its own `criterion` dependency to use them. ([#286](https://github.com/zed-industries/gpui/pull/286))

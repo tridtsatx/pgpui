@@ -297,6 +297,9 @@ fn unsubscribe(display_id: CGDirectDisplayID, subscriber_id: SubscriberId) {
 /// io thread and invokes `callback(data)` on the main queue.
 pub struct WindowFrameSource {
     frame_requests: DispatchRetained<DispatchSource>,
+    /// Retained while parked; cleared when occluded or drawing synchronously.
+    active_display: Option<CGDirectDisplayID>,
+    woken: bool,
     registration: Option<(CGDirectDisplayID, SubscriberId)>,
     signal: Arc<PlatformFrameSignal>,
 }
@@ -319,6 +322,8 @@ impl WindowFrameSource {
         };
         Self {
             frame_requests,
+            active_display: None,
+            woken: false,
             registration: None,
             signal: Arc::new(PlatformFrameSignal::new()),
         }
@@ -326,10 +331,32 @@ impl WindowFrameSource {
 
     pub fn start(&mut self, display_id: CGDirectDisplayID) -> Result<()> {
         self.stop();
-        let subscriber_id =
-            subscribe(display_id, self.frame_requests.clone(), self.signal.clone())?;
-        self.registration = Some((display_id, subscriber_id));
+        self.active_display = Some(display_id);
+        self.wake()
+    }
+
+    pub fn wake(&mut self) -> Result<()> {
+        self.woken = true;
+        if let Some(display_id) = self.active_display
+            && self.registration.is_none()
+        {
+            let subscriber_id =
+                subscribe(display_id, self.frame_requests.clone(), self.signal.clone())?;
+            self.registration = Some((display_id, subscriber_id));
+        }
         Ok(())
+    }
+
+    pub fn begin_frame(&mut self) -> bool {
+        // A dispatch already merged before unsubscribe may still arrive.
+        self.woken = false;
+        self.registration.is_some()
+    }
+
+    pub fn end_frame(&mut self) {
+        if !self.woken {
+            self.park();
+        }
     }
 
     pub fn debug_state(&self) -> serde_json::Value {
@@ -345,6 +372,11 @@ impl WindowFrameSource {
     }
 
     pub fn stop(&mut self) {
+        self.active_display = None;
+        self.park();
+    }
+
+    fn park(&mut self) {
         if let Some((display_id, subscriber_id)) = self.registration.take() {
             unsubscribe(display_id, subscriber_id);
         }

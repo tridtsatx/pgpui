@@ -59,7 +59,7 @@ use parking_lot::Mutex;
 use raw_window_handle as rwh;
 use smallvec::SmallVec;
 use std::{
-    cell::Cell,
+    cell::{Cell, RefCell},
     ffi::{CStr, CString, c_void},
     mem,
     ops::Range,
@@ -652,9 +652,22 @@ unsafe fn apply_simple_fullscreen_plan(
 /// so it is made once per window.
 enum FrameSource {
     /// macOS 14+: the view's `CADisplayLink`.
-    View(Rc<DisplayLinkFrames>),
+    View(DisplayLinkFrames),
     /// Earlier systems: the shared `CVDisplayLink` registry, joined on first start.
-    DisplayLink(Option<WindowFrameSource>),
+    DisplayLink(RefCell<Option<WindowFrameSource>>),
+}
+
+impl FrameSource {
+    fn wake(&self) {
+        match self {
+            Self::View(frames) => frames.wake(),
+            Self::DisplayLink(source) => {
+                if let Some(source) = source.borrow_mut().as_mut() {
+                    source.wake().log_err();
+                }
+            }
+        }
+    }
 }
 
 struct MacWindowState {
@@ -667,7 +680,7 @@ struct MacWindowState {
     background_appearance: WindowBackgroundAppearance,
     cursor_style: CursorStyle,
     cursor_visible: Arc<AtomicBool>,
-    frame_source: FrameSource,
+    frame_source: Rc<FrameSource>,
     renderer: renderer::Renderer,
     request_frame_callback: Option<Box<dyn FnMut(RequestFrameOptions)>>,
     event_callback: Option<Box<dyn FnMut(PlatformInput) -> gpui::DispatchEventResult>>,
@@ -889,19 +902,20 @@ impl MacWindowState {
             self.stop_display_link();
             return;
         }
-        match &mut self.frame_source {
+        match self.frame_source.as_ref() {
             FrameSource::View(frames) => frames.resume(),
             FrameSource::DisplayLink(frame_source) => {
-                if let Some(existing) = frame_source.as_mut() {
-                    existing.stop();
-                }
                 let screen: *mut AnyObject = unsafe { msg_send![self.native_window, screen] };
                 let Some(display_id) = display_id_for_screen(screen) else {
                     // AppKit can temporarily report no screen while displays are being reconfigured.
+                    if let Some(existing) = frame_source.borrow_mut().as_mut() {
+                        existing.stop();
+                    }
                     return;
                 };
                 let data = self.native_view.as_ptr() as *mut c_void;
                 frame_source
+                    .borrow_mut()
                     .get_or_insert_with(|| WindowFrameSource::new(data, step))
                     .start(display_id)
                     .log_err();
@@ -910,10 +924,13 @@ impl MacWindowState {
     }
 
     fn stop_display_link(&mut self) {
-        match &mut self.frame_source {
+        match self.frame_source.as_ref() {
             FrameSource::View(link) => link.stop(),
-            FrameSource::DisplayLink(Some(frame_source)) => frame_source.stop(),
-            FrameSource::DisplayLink(None) => {}
+            FrameSource::DisplayLink(source) => {
+                if let Some(source) = source.borrow_mut().as_mut() {
+                    source.stop();
+                }
+            }
         }
     }
 
@@ -1010,9 +1027,8 @@ impl MacWindowState {
 pub(crate) struct MacWindow(
     Rc<Mutex<MacWindowState>>,
     MainThreadMarker,
-    /// The view link's frame waker, kept outside the lock so waking never
-    /// waits on it. `None` when a `CVDisplayLink` paces frames.
-    Option<Rc<DisplayLinkFrames>>,
+    /// GPUI can wake either kind of display link while the window lock is held.
+    Rc<FrameSource>,
 );
 
 impl MacWindow {
@@ -1143,7 +1159,6 @@ impl MacWindow {
             assert!(!native_view.is_null());
 
             let native_view_ptr = NonNull::new_unchecked(native_view);
-            let mut view_link = None;
             let state = Rc::new_cyclic(|weak_state| {
                 let frames = is_macos_version_at_least(NSOperatingSystemVersion {
                     majorVersion: 14,
@@ -1153,7 +1168,7 @@ impl MacWindow {
                 .then(|| {
                     let weak_state = weak_state.clone();
                     let native_view = native_view_ptr.cast::<NSView>();
-                    Rc::new(DisplayLinkFrames::new(
+                    DisplayLinkFrames::new(
                         marker,
                         |target, selector| {
                             // `native_view` is a live `GPUIView` (`NSView` subclass), and
@@ -1167,13 +1182,12 @@ impl MacWindow {
                                 display_link_frame(&window_state);
                             }
                         },
-                    ))
+                    )
                 });
-                let frame_source = match &frames {
-                    Some(frames) => FrameSource::View(frames.clone()),
-                    None => FrameSource::DisplayLink(None),
-                };
-                view_link = frames;
+                let frame_source = Rc::new(match frames {
+                    Some(frames) => FrameSource::View(frames),
+                    None => FrameSource::DisplayLink(RefCell::new(None)),
+                });
                 Mutex::new(MacWindowState {
                     handle,
                     foreground_executor,
@@ -1231,7 +1245,8 @@ impl MacWindow {
                     native_views: native_views::NativeViews::default(),
                 })
             });
-            let mut window = Self(state, marker, view_link);
+            let frame_source = state.lock().frame_source.clone();
+            let mut window = Self(state, marker, frame_source);
 
             (*native_window)
                 .class()
@@ -1477,7 +1492,7 @@ impl Drop for MacWindow {
         this.renderer.destroy();
         let window = this.native_window;
         let sheet_parent = this.sheet_parent.take();
-        match &mut this.frame_source {
+        match this.frame_source.as_ref() {
             FrameSource::View(link) => link.invalidate(),
             FrameSource::DisplayLink(frame_source) => drop(frame_source.take()),
         }
@@ -2250,8 +2265,9 @@ impl PlatformWindow for MacWindow {
     }
 
     fn draw(&self, scene: &gpui::Scene) {
-        if let Some(view_link) = &self.2 {
-            view_link.did_present();
+        match self.2.as_ref() {
+            FrameSource::View(frames) => frames.did_present(),
+            FrameSource::DisplayLink(_) => self.2.wake(),
         }
         let mut this = self.0.lock();
         let native_view_layout = native_views::plan_layout(&this, scene);
@@ -2292,18 +2308,16 @@ impl PlatformWindow for MacWindow {
     }
 
     // GPUI calls this without waking the frame waker when a window only needs
-    // a present, so a paused view link must resume here too.
+    // a present, so a parked display link must resume here too.
     fn schedule_frame(&self) {
-        if let Some(view_link) = &self.2 {
-            view_link.wake();
-        }
+        self.2.wake();
     }
 
     fn frame_waker(&self) -> Option<Rc<dyn Fn()>> {
-        let view_link = Rc::downgrade(self.2.as_ref()?);
+        let source = Rc::downgrade(&self.2);
         Some(Rc::new(move || {
-            if let Some(view_link) = view_link.upgrade() {
-                view_link.wake();
+            if let Some(source) = source.upgrade() {
+                source.wake();
             }
         }))
     }
@@ -2341,7 +2355,7 @@ impl PlatformWindow for MacWindow {
             "screen_display_id": display_id_for_screen(screen),
             "frame": [frame.origin.x, frame.origin.y, frame.size.width, frame.size.height],
             "backing_scale_factor": window.backingScaleFactor(),
-            "frame_source": match &state.frame_source {
+            "frame_source": match state.frame_source.as_ref() {
                 FrameSource::View(frames) => {
                     let debug = frames.debug_state();
                     serde_json::json!({
@@ -2352,11 +2366,13 @@ impl PlatformWindow for MacWindow {
                         "woken": debug.woken,
                     })
                 }
-                FrameSource::DisplayLink(Some(frame_source)) => frame_source.debug_state(),
-                FrameSource::DisplayLink(None) => serde_json::json!({
-                    "kind": "CVDisplayLink",
-                    "attached": false,
-                }),
+                FrameSource::DisplayLink(source) => match source.borrow().as_ref() {
+                    Some(source) => source.debug_state(),
+                    None => serde_json::json!({
+                        "kind": "CVDisplayLink",
+                        "attached": false,
+                    }),
+                },
             },
             "renderer": {
                 "presents_with_transaction": state.renderer.presents_with_transaction(),
@@ -3359,12 +3375,12 @@ extern "C" fn window_did_change_occlusion_state(this: &AnyObject, _: Sel, _: *mu
         .occlusionState()
         .contains(NSWindowOcclusionState::Visible)
     {
-        if let FrameSource::View(frames) = &lock.frame_source {
-            let frames = frames.clone();
+        let source = lock.frame_source.clone();
+        if let FrameSource::View(frames) = source.as_ref() {
             let native_view = lock.native_view.cast::<NSView>();
             // AppKit may call back into the view while creating the link.
             drop(lock);
-            rebuild_view_display_link(&frames, native_view);
+            rebuild_view_display_link(frames, native_view);
             lock = window_state.lock();
         }
         lock.move_traffic_light();
@@ -3506,7 +3522,7 @@ fn update_window_scale_factor(window_state: &Rc<Mutex<MacWindowState>>) {
 extern "C" fn window_did_change_screen(this: &AnyObject, _: Sel, _: *mut AnyObject) {
     let window_state = unsafe { get_window_state(this) };
     let mut lock = window_state.as_ref().lock();
-    if matches!(lock.frame_source, FrameSource::DisplayLink(_)) {
+    if matches!(lock.frame_source.as_ref(), FrameSource::DisplayLink(_)) {
         lock.start_display_link();
     }
     drop(lock);
@@ -3738,11 +3754,21 @@ extern "C" fn step(view: *mut c_void) {
     let window_state = unsafe { get_window_state(&*view) };
     let mut lock = window_state.lock();
 
-    if let Some(mut callback) = lock.request_frame_callback.take() {
-        let signal = match &lock.frame_source {
-            FrameSource::DisplayLink(Some(frame_source)) => frame_source.take_signal(),
-            _ => None,
+    let frames = lock.frame_source.clone();
+    let FrameSource::DisplayLink(source) = frames.as_ref() else {
+        return;
+    };
+    let signal = {
+        let mut source = source.borrow_mut();
+        let Some(source) = source.as_mut() else {
+            return;
         };
+        if !source.begin_frame() {
+            return;
+        }
+        source.take_signal()
+    };
+    if let Some(mut callback) = lock.request_frame_callback.take() {
         let (signal_at, signal_source) = signal.map_or(
             (None, FrameRequestSource::NativeCallback),
             |(at, source)| (Some(at), source),
@@ -3756,15 +3782,18 @@ extern "C" fn step(view: *mut c_void) {
         window_state.lock().request_frame_callback = Some(callback);
         native_views::check_pointer_after_frame(&window_state);
     }
+    if let Some(source) = source.borrow_mut().as_mut() {
+        source.end_frame();
+    }
 }
 
 fn display_link_frame(window_state: &Rc<Mutex<MacWindowState>>) {
     let signal_at = PlatformFrameSignal::capture(gpui_scheduler::Instant::now);
     let mut lock = window_state.lock();
-    let FrameSource::View(frames) = &lock.frame_source else {
+    let source = lock.frame_source.clone();
+    let FrameSource::View(frames) = source.as_ref() else {
         return;
     };
-    let frames = frames.clone();
     let Some(mut callback) = lock.request_frame_callback.take() else {
         return;
     };
@@ -3787,13 +3816,13 @@ fn draw_after_input(this: &AnyObject) {
     let signal_at = PlatformFrameSignal::capture(gpui_scheduler::Instant::now);
     let window_state = unsafe { get_window_state(this) };
     let mut lock = window_state.lock();
-    let FrameSource::View(view_link) = &lock.frame_source else {
+    let source = lock.frame_source.clone();
+    let FrameSource::View(view_link) = source.as_ref() else {
         return;
     };
     if !view_link.has_pending_wake() || !view_link.can_draw_early() {
         return;
     }
-    let view_link = view_link.clone();
     let Some(mut callback) = lock.request_frame_callback.take() else {
         return;
     };

@@ -2399,6 +2399,7 @@ impl Window {
                         if window.invalidator.is_dirty()
                             || !window.next_frame_callbacks.borrow().is_empty()
                             || window.scene_animation_interval.get().is_some()
+                            || high_rate_input
                         {
                             window.platform_window.schedule_frame();
                         }
@@ -2419,6 +2420,7 @@ impl Window {
                 if invalidator.is_dirty()
                     || !next_frame_callbacks.borrow().is_empty()
                     || scene_animation_interval.get().is_some()
+                    || high_rate_input
                 {
                     invalidator.wake_platform();
                 }
@@ -10074,7 +10076,7 @@ mod tests {
         assert_eq!(window_state(cx), (false, resized_size, resized_size));
     }
 
-    /// Platforms that stop requesting frames for idle windows (currently web)
+    /// Platforms that stop requesting frames for idle windows
     /// rely on the frame waker firing whenever frame demand arises; a demand
     /// source that skips the waker shows up there as a window that silently
     /// stops repainting until unrelated activity wakes it.
@@ -10132,6 +10134,26 @@ mod tests {
             test_window.frame_wake_count() > baseline,
             "scheduling a next-frame callback in an idle window must wake the frame source"
         );
+    }
+
+    #[gpui::test]
+    fn high_rate_input_wakes_frames_only_until_the_presentation_tail_ends(cx: &mut TestAppContext) {
+        let window = cx.add_window(|_, _| EmptyView);
+        let platform = cx.test_window(window.into());
+        platform.simulate_active_status_change(true);
+        platform.simulate_frame_request(RequestFrameOptions::default());
+        let tracker = window
+            .update(cx, |_, window, _| window.input_rate_tracker.clone())
+            .unwrap();
+        tracker.borrow_mut().sustain_until = super::Instant::now() + Duration::from_secs(60);
+        let baseline = platform.frame_wake_count();
+        platform.simulate_frame_request(RequestFrameOptions::default());
+        assert!(platform.frame_wake_count() > baseline);
+
+        tracker.borrow_mut().sustain_until = super::Instant::now();
+        let baseline = platform.frame_wake_count();
+        platform.simulate_frame_request(RequestFrameOptions::default());
+        assert_eq!(platform.frame_wake_count(), baseline);
     }
 
     /// A frame request that arrives while next-frame callbacks are pending

@@ -32,7 +32,7 @@ use std::{
     cell::RefCell, ffi::c_void, fmt::Display, num::NonZeroU32, ptr::NonNull, rc::Rc, sync::Arc,
 };
 
-use super::{X11Display, XINPUT_ALL_DEVICE_GROUPS, XINPUT_ALL_DEVICES};
+use super::{X11Display, XINPUT_ALL_DEVICE_GROUPS, XINPUT_ALL_DEVICES, frame_loop::FrameLoop};
 
 x11rb::atom_manager! {
     pub XcbAtoms: AtomsCookie {
@@ -284,6 +284,7 @@ pub struct X11WindowState {
     visibility: WindowVisibility,
     hovered: bool,
     force_render_after_recovery: bool,
+    needs_present: bool,
     fullscreen: bool,
     client_side_decorations_supported: bool,
     decorations: WindowDecorations,
@@ -315,7 +316,8 @@ impl X11WindowState {
 pub(crate) struct X11WindowStatePtr {
     pub state: Rc<RefCell<X11WindowState>>,
     pub(crate) callbacks: Rc<RefCell<Callbacks>>,
-    xcb: Rc<XCBConnection>,
+    pub(super) frame_loop: Rc<FrameLoop>,
+    pub(super) xcb: Rc<XCBConnection>,
     pub(crate) x_window: xproto::Window,
 }
 
@@ -848,6 +850,7 @@ impl X11WindowState {
                 visibility: WindowVisibility::Hidden,
                 hovered: false,
                 force_render_after_recovery: false,
+                needs_present: false,
                 fullscreen: false,
                 maximized_vertical: false,
                 maximized_horizontal: false,
@@ -922,9 +925,10 @@ enum WmHintPropertyState {
 }
 
 impl X11Window {
-    pub fn new(
+    pub(super) fn new(
         handle: AnyWindowHandle,
         client: X11ClientStatePtr,
+        frame_loop: Rc<FrameLoop>,
         executor: ForegroundExecutor,
         gpu_context: gpui_renderer_wgpu::GpuContext,
         compositor_gpu: Option<CompositorGpuHint>,
@@ -960,6 +964,7 @@ impl X11Window {
                 is_bgr,
             )?)),
             callbacks: Rc::new(RefCell::new(Callbacks::default())),
+            frame_loop,
             xcb: xcb.clone(),
             x_window,
         };
@@ -1203,12 +1208,19 @@ impl X11WindowStatePtr {
     }
 
     pub fn refresh(&self, mut request_frame_options: RequestFrameOptions) {
+        let mut state = self.state.borrow_mut();
+        state.needs_present |= request_frame_options.require_presentation;
+        if !state.visibility.is_visible() {
+            self.frame_loop.request();
+            return;
+        }
         let callback = self.callbacks.borrow_mut().request_frame.take();
         if let Some(mut fun) = callback {
-            // Expose events can present a frame before the refresh timer runs,
-            // so every frame request must rebuild stale atlas references after recovery.
-            request_frame_options.force_render |=
-                std::mem::take(&mut self.state.borrow_mut().force_render_after_recovery);
+            // Expose can arrive before a scheduled retry. Keep recovery and
+            // presentation demand latched until the renderer actually runs.
+            request_frame_options.require_presentation = state.needs_present;
+            request_frame_options.force_render |= state.force_render_after_recovery;
+            drop(state);
             fun(request_frame_options);
             self.callbacks.borrow_mut().request_frame = Some(fun);
         }
@@ -1727,6 +1739,19 @@ impl PlatformWindow for X11Window {
         self.0.state.borrow().fullscreen
     }
 
+    fn schedule_frame(&self) {
+        self.0.frame_loop.request();
+    }
+
+    fn frame_waker(&self) -> Option<Rc<dyn Fn()>> {
+        let frames = Rc::downgrade(&self.0.frame_loop);
+        Some(Rc::new(move || {
+            if let Some(frames) = frames.upgrade() {
+                frames.request();
+            }
+        }))
+    }
+
     fn on_request_frame(&self, callback: Box<dyn FnMut(RequestFrameOptions)>) {
         self.0.callbacks.borrow_mut().request_frame = Some(callback);
     }
@@ -1785,6 +1810,7 @@ impl PlatformWindow for X11Window {
             return;
         };
 
+        self.0.frame_loop.did_draw();
         if renderer.device_lost() {
             let raw_window = RawWindow {
                 connection: as_raw_xcb_connection::AsRawXcbConnection::as_raw_xcb_connection(
@@ -1802,13 +1828,13 @@ impl PlatformWindow for X11Window {
             }
 
             inner.force_render_after_recovery = true;
-            return;
+        } else {
+            inner.needs_present = !renderer.draw(scene);
+            inner.force_render_after_recovery = renderer.needs_redraw();
         }
 
-        renderer.draw(scene);
-
-        if renderer.needs_redraw() {
-            inner.force_render_after_recovery = true;
+        if inner.needs_present || inner.force_render_after_recovery {
+            self.0.frame_loop.request();
         }
     }
 

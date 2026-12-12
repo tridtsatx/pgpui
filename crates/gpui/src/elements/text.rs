@@ -1249,35 +1249,14 @@ impl Element for InteractiveText {
                         window.set_cursor_style(crate::CursorStyle::PointingHand, hitbox)
                     }
 
-                    let text_layout = text_layout.clone();
+                    // Both listeners are registered every frame: a press and release that
+                    // arrive before the next paint (a fast click or a touchpad tap on a busy
+                    // frame) must still make a click.
                     let mouse_down = interactive_state.mouse_down_index.clone();
-                    if let Some(mouse_down_index) = mouse_down.get() {
+                    {
                         let hitbox = hitbox.clone();
-                        let clickable_ranges = mem::take(&mut self.clickable_ranges);
-                        window.on_mouse_event(
-                            move |event: &MouseUpEvent, phase, window: &mut Window, cx| {
-                                if phase == DispatchPhase::Bubble && hitbox.is_hovered(window) {
-                                    if let Ok(mouse_up_index) =
-                                        text_layout.index_for_position(event.position)
-                                    {
-                                        click_listener(
-                                            &clickable_ranges,
-                                            InteractiveTextClickEvent {
-                                                mouse_down_index,
-                                                mouse_up_index,
-                                            },
-                                            window,
-                                            cx,
-                                        )
-                                    }
-
-                                    mouse_down.take();
-                                    window.refresh();
-                                }
-                            },
-                        );
-                    } else {
-                        let hitbox = hitbox.clone();
+                        let text_layout = text_layout.clone();
+                        let mouse_down = mouse_down.clone();
                         window.on_mouse_event(move |event: &MouseDownEvent, phase, window, _| {
                             if phase == DispatchPhase::Bubble
                                 && hitbox.is_hovered(window)
@@ -1289,6 +1268,34 @@ impl Element for InteractiveText {
                             }
                         });
                     }
+                    let hitbox = hitbox.clone();
+                    let text_layout = text_layout.clone();
+                    let clickable_ranges = mem::take(&mut self.clickable_ranges);
+                    window.on_mouse_event(
+                        move |event: &MouseUpEvent, phase, window: &mut Window, cx| {
+                            if phase != DispatchPhase::Bubble {
+                                return;
+                            }
+                            let Some(mouse_down_index) = mouse_down.take() else {
+                                return;
+                            };
+                            if hitbox.is_hovered(window)
+                                && let Ok(mouse_up_index) =
+                                    text_layout.index_for_position(event.position)
+                            {
+                                click_listener(
+                                    &clickable_ranges,
+                                    InteractiveTextClickEvent {
+                                        mouse_down_index,
+                                        mouse_up_index,
+                                    },
+                                    window,
+                                    cx,
+                                )
+                            }
+                            window.refresh();
+                        },
+                    );
                 }
 
                 window.on_mouse_event({
@@ -1446,6 +1453,69 @@ mod tests {
             let mut changed = TextLayout::default().measurement("Other text".into(), None, window);
             assert!(!changed.reuse_measurement(&mut next));
         });
+    }
+
+    #[crate::test]
+    fn a_press_and_release_within_one_frame_still_click(cx: &mut crate::TestAppContext) {
+        use crate::{
+            Context, InputEvent as _, Modifiers, MouseButton, ParentElement as _, Render,
+            Styled as _, div, point, px,
+        };
+
+        struct Link(Rc<Cell<usize>>);
+        impl Render for Link {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                let clicks = self.0.clone();
+                div().size_full().child(
+                    InteractiveText::new("link", StyledText::new("click here"))
+                        .on_click(vec![0..10], move |_, _, _| clicks.set(clicks.get() + 1)),
+                )
+            }
+        }
+
+        let clicks = Rc::new(Cell::new(0));
+        let (_view, cx) = cx.add_window_view(|_, _| Link(clicks.clone()));
+        let position = point(px(4.), px(4.));
+        cx.simulate_mouse_move(position, None, Modifiers::default());
+        cx.run_until_parked();
+        // Press and release are dispatched back to back: no frame is painted in between.
+        cx.update(|window, cx| {
+            let down = MouseDownEvent {
+                position,
+                modifiers: Modifiers::default(),
+                button: MouseButton::Left,
+                click_count: 1,
+                first_mouse: false,
+            };
+            let up = MouseUpEvent {
+                position,
+                modifiers: Modifiers::default(),
+                button: MouseButton::Left,
+                click_count: 1,
+            };
+            window.dispatch_event(down.to_platform_input(), cx);
+            window.dispatch_event(up.to_platform_input(), cx);
+        });
+        assert_eq!(clicks.get(), 1);
+
+        // A release outside the text ends the press without a click.
+        cx.update(|window, cx| {
+            let down = MouseDownEvent {
+                position,
+                modifiers: Modifiers::default(),
+                button: MouseButton::Left,
+                click_count: 1,
+                first_mouse: false,
+            };
+            window.dispatch_event(down.to_platform_input(), cx);
+        });
+        cx.simulate_mouse_up(
+            point(px(4.), px(500.)),
+            MouseButton::Left,
+            Modifiers::default(),
+        );
+        cx.simulate_mouse_up(position, MouseButton::Left, Modifiers::default());
+        assert_eq!(clicks.get(), 1);
     }
 
     #[test]

@@ -33,7 +33,7 @@ runtime_shaders = ["gpui_platform_apple/runtime_shaders"]
 
 
 [target.'cfg(target_os = "ios")'.dev-dependencies]
-gpui_platform.workspace = true
+gpui_platform = { path = "../gpui_platform", package = "pgpui-platform", default-features = false }
 objc2-ui-kit = { workspace = true, features = ["UIConversationContext"] }
 slotmap.workspace = true
 

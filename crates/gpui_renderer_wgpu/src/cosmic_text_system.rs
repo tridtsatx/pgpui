@@ -170,6 +170,13 @@ impl PlatformTextSystem for CosmicTextSystem {
         self.0.write().add_fonts(fonts)
     }
 
+    fn add_font_file(&self, path: &std::path::Path) -> Result<()> {
+        let mut state = self.0.write();
+        state.font_system.db_mut().load_font_file(path)?;
+        state.font_ids_by_family_cache.clear();
+        Ok(())
+    }
+
     fn set_missing_glyph_sink(&self, sink: Option<Arc<dyn MissingGlyphSink>>) {
         self.0.write().missing_glyph_sink = sink;
     }
@@ -1195,6 +1202,10 @@ fn has_color_glyphs(db: &cosmic_text::fontdb::Database, id: cosmic_text::fontdb:
     })
     .unwrap_or(false)
 }
+
+#[cfg(test)]
+#[path = "font_file_tests.rs"]
+mod font_file_tests;
 
 #[cfg(test)]
 mod tests {

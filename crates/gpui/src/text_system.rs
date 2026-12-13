@@ -289,7 +289,7 @@ impl TextSystem {
 
     /// Get sorted, unique font family names available to the platform text system.
     ///
-    /// Includes fonts registered with [`Self::add_fonts`].
+    /// Includes fonts registered with [`Self::add_fonts`] and [`Self::add_font_file`].
     pub fn all_font_names(&self) -> Vec<String> {
         let mut names = self.platform_text_system.all_font_names();
         names.sort_unstable();
@@ -303,10 +303,23 @@ impl TextSystem {
     /// Layouts already in progress may complete against the previous font set.
     pub fn add_fonts(&self, fonts: Vec<Cow<'static, [u8]>>) -> Result<()> {
         self.platform_text_system.add_fonts(fonts)?;
+        self.fonts_changed();
+        Ok(())
+    }
+
+    /// Registers a font file and invalidates caches just like [`Self::add_fonts`].
+    /// The platform may reopen or memory-map the file, so keep it available and
+    /// do not modify it in place while the text system is alive.
+    pub fn add_font_file(&self, path: &std::path::Path) -> Result<()> {
+        self.platform_text_system.add_font_file(path)?;
+        self.fonts_changed();
+        Ok(())
+    }
+
+    fn fonts_changed(&self) {
         self.font_ids_by_font.write().clear();
         self.missing_glyph_reporter.reset();
         self.font_generation.fetch_add(1, Ordering::Release);
-        Ok(())
     }
 
     /// Takes the receiver for missing-glyph reports.

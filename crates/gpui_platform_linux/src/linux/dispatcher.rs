@@ -1,11 +1,21 @@
 use calloop::{
-    EventLoop, PostAction,
+    EventLoop, LoopHandle,
     channel::{self, Sender},
     timer::TimeoutAction,
 };
 use gpui_util::ResultExt;
 
-use std::{mem::MaybeUninit, thread, time::Duration};
+use std::{
+    cell::RefCell,
+    mem::MaybeUninit,
+    rc::Rc,
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+    thread,
+    time::{Duration, Instant},
+};
 
 use gpui::{
     PlatformDispatcher, Priority, PriorityQueueReceiver, PriorityQueueSender, RunnableVariant,
@@ -164,206 +174,97 @@ impl PlatformDispatcher for LinuxDispatcher {
     }
 }
 
-pub struct PriorityQueueCalloopSender<T> {
-    sender: PriorityQueueSender<T>,
+// Poll input and display events between slices of foreground work, as in Zed's calloop fork.
+const FOREGROUND_DISPATCH_BUDGET: Duration = Duration::from_millis(10);
+
+struct ForegroundWake {
     ping: calloop::ping::Ping,
+    // Includes the running batch until it yields, so sends during it don't post extra pings.
+    pending: AtomicUsize,
+}
+
+pub(crate) struct PriorityQueueCalloopSender<T> {
+    sender: PriorityQueueSender<T>,
+    wake: Arc<ForegroundWake>,
 }
 
 impl<T> PriorityQueueCalloopSender<T> {
-    fn new(tx: PriorityQueueSender<T>, ping: calloop::ping::Ping) -> Self {
-        Self { sender: tx, ping }
-    }
-
     fn send(&self, priority: Priority, item: T) -> Result<(), gpui::queue::SendError<T>> {
-        let res = self.sender.send(priority, item);
-        if res.is_ok() {
-            self.ping.ping();
+        self.sender.send(priority, item)?;
+        if self.wake.pending.fetch_add(1, Ordering::Release) == 0 {
+            self.wake.ping.ping();
         }
-        res
+        Ok(())
     }
 }
 
-impl<T> Drop for PriorityQueueCalloopSender<T> {
-    fn drop(&mut self) {
-        self.ping.ping();
-    }
-}
-
-pub struct PriorityQueueCalloopReceiver<T> {
+pub(crate) struct PriorityQueueCalloopReceiver<T> {
     receiver: PriorityQueueReceiver<T>,
     source: calloop::ping::PingSource,
-    ping: calloop::ping::Ping,
+    wake: Arc<ForegroundWake>,
 }
 
-impl<T> PriorityQueueCalloopReceiver<T> {
+impl<T: 'static> PriorityQueueCalloopReceiver<T> {
     pub fn new() -> (PriorityQueueCalloopSender<T>, Self) {
         let (ping, source) = calloop::ping::make_ping().expect("Failed to create a Ping.");
-
-        let (tx, rx) = PriorityQueueReceiver::new();
-
+        let (sender, receiver) = PriorityQueueReceiver::new();
+        let wake = Arc::new(ForegroundWake {
+            ping,
+            pending: AtomicUsize::new(0),
+        });
         (
-            PriorityQueueCalloopSender::new(tx, ping.clone()),
+            PriorityQueueCalloopSender {
+                sender,
+                wake: wake.clone(),
+            },
             Self {
-                receiver: rx,
+                receiver,
                 source,
-                ping,
+                wake,
             },
         )
     }
-}
 
-use calloop::channel::Event;
-
-#[derive(Debug)]
-pub struct ChannelError(calloop::ping::PingError);
-
-impl std::fmt::Display for ChannelError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        std::fmt::Display::fmt(&self.0, f)
-    }
-}
-
-impl std::error::Error for ChannelError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        Some(&self.0)
-    }
-}
-
-impl<T> calloop::EventSource for PriorityQueueCalloopReceiver<T> {
-    type Event = Event<T>;
-    type Metadata = ();
-    type Ret = ();
-    type Error = ChannelError;
-
-    fn process_events<F>(
-        &mut self,
-        readiness: calloop::Readiness,
-        token: calloop::Token,
-        mut callback: F,
-    ) -> Result<calloop::PostAction, Self::Error>
-    where
-        F: FnMut(Self::Event, &mut Self::Metadata) -> Self::Ret,
-    {
-        let mut clear_readiness = false;
-        let mut disconnected = false;
-
-        let action = self
-            .source
-            .process_events(readiness, token, |(), &mut ()| {
-                let mut is_empty = true;
-
-                let receiver = self.receiver.clone();
-                for runnable in receiver.try_iter() {
-                    match runnable {
-                        Ok(r) => {
-                            callback(Event::Msg(r), &mut ());
-                            is_empty = false;
-                        }
-                        Err(_) => {
-                            disconnected = true;
-                        }
-                    }
-                }
-
-                if disconnected {
-                    callback(Event::Closed, &mut ());
-                }
-
-                if is_empty {
-                    clear_readiness = true;
-                }
-            })
-            .map_err(ChannelError)?;
-
-        if disconnected {
-            Ok(PostAction::Remove)
-        } else if clear_readiness {
-            Ok(action)
-        } else {
-            // Re-notify the ping source so we can try again.
-            self.ping.ping();
-            Ok(PostAction::Continue)
-        }
-    }
-
-    fn register(
-        &mut self,
-        poll: &mut calloop::Poll,
-        token_factory: &mut calloop::TokenFactory,
+    pub fn register<Data: 'static>(
+        self,
+        handle: &LoopHandle<'static, Data>,
+        run: impl Fn(T, &mut Data) + 'static,
     ) -> calloop::Result<()> {
-        self.source.register(poll, token_factory)
-    }
+        let receiver = RefCell::new(self.receiver);
+        let wake = self.wake;
+        let drain = Rc::new(move |data: &mut Data| {
+            let start = Instant::now();
+            let batch = wake.pending.load(Ordering::Acquire);
+            let mut completed = 0;
+            while completed < batch {
+                // The borrow ends before the task runs: a task may re-enter the loop.
+                let Ok(Some(task)) = receiver.borrow_mut().try_pop() else {
+                    break;
+                };
+                run(task, data);
+                completed += 1;
+                if start.elapsed() >= FOREGROUND_DISPATCH_BUDGET {
+                    break;
+                }
+            }
 
-    fn reregister(
-        &mut self,
-        poll: &mut calloop::Poll,
-        token_factory: &mut calloop::TokenFactory,
-    ) -> calloop::Result<()> {
-        self.source.reregister(poll, token_factory)
-    }
+            // A racing send either contributes to this remainder or sees zero and pings itself.
+            if wake.pending.fetch_sub(completed, Ordering::AcqRel) > completed {
+                wake.ping.ping();
+            }
+        });
 
-    fn unregister(&mut self, poll: &mut calloop::Poll) -> calloop::Result<()> {
-        self.source.unregister(poll)
+        let weak_handle = handle.downgrade();
+        handle.insert_source(self.source, move |(), _, _| {
+            if let Some(handle) = weak_handle.upgrade() {
+                let drain = drain.clone();
+                handle.insert_idle(move |data| drain(data));
+            }
+        })?;
+        Ok(())
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn calloop_works() {
-        let mut event_loop = calloop::EventLoop::try_new().unwrap();
-        let handle = event_loop.handle();
-
-        let (tx, rx) = PriorityQueueCalloopReceiver::new();
-
-        struct Data {
-            got_msg: bool,
-            got_closed: bool,
-        }
-
-        let mut data = Data {
-            got_msg: false,
-            got_closed: false,
-        };
-
-        let _channel_token = handle
-            .insert_source(rx, move |evt, &mut (), data: &mut Data| match evt {
-                Event::Msg(()) => {
-                    data.got_msg = true;
-                }
-
-                Event::Closed => {
-                    data.got_closed = true;
-                }
-            })
-            .unwrap();
-
-        // nothing is sent, nothing is received
-        event_loop
-            .dispatch(Some(::std::time::Duration::ZERO), &mut data)
-            .unwrap();
-
-        assert!(!data.got_msg);
-        assert!(!data.got_closed);
-        // a message is send
-
-        tx.send(Priority::Medium, ()).unwrap();
-        event_loop
-            .dispatch(Some(::std::time::Duration::ZERO), &mut data)
-            .unwrap();
-
-        assert!(data.got_msg);
-        assert!(!data.got_closed);
-
-        // the sender is dropped
-        drop(tx);
-        event_loop
-            .dispatch(Some(::std::time::Duration::ZERO), &mut data)
-            .unwrap();
-
-        assert!(data.got_msg);
-        assert!(data.got_closed);
-    }
-}
+#[path = "dispatcher_tests.rs"]
+mod tests;

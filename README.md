@@ -26,14 +26,12 @@ gpui_platform = { git = "https://github.com/tridtsatx/pgpui", package = "pgpui-p
 
 Pick the platform features per target in your own manifest (`wayland`, `x11`, `no-system-fonts` on Linux; `font-kit`, `runtime_shaders` on macOS; nothing on Android and the web). Then `gpui_platform::application()` gives the application for the current target. For a checkout next to your project, use `path = "../pgpui/crates/gpui"` instead of `git`.
 
-The optional dependency patches that upstream recommends still apply, because Cargo ignores `[patch]` sections of dependencies. Add the ones you need to your root `Cargo.toml`:
+On Linux, pgpui's dispatcher limits foreground work to about 10 ms per event-loop dispatch, then polls input and display events before resuming. No `calloop` patch is needed. The budget is checked between tasks, so a single long task can still delay input.
+
+For EGL, add the following optional patch to your root `Cargo.toml`. Cargo ignores `[patch]` sections of dependencies.
 
 ```toml
 [patch.crates-io]
-# Linux: limits idle callbacks to about 10 ms per event-loop dispatch, so a flood
-# of them can't starve input and display events. Not in any calloop release.
-calloop = { git = "https://github.com/zed-industries/calloop", rev = "3759371fee14c40066d64777e2a36b6ffcc22590" }
-
 # Linux and other EGL users: returns an error instead of panicking when an EGL call
 # fails but eglGetError reports EGL_SUCCESS, which some drivers do. Not upstream.
 khronos-egl = { git = "https://github.com/zed-industries/khronos-egl", rev = "42214b36347b108fd9630ca6254b96dde59e04fe" }

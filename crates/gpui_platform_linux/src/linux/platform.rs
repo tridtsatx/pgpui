@@ -185,32 +185,26 @@ impl LinuxCommon {
 
     /// Registers the foreground executor and power listener on a loop shared with display clients.
     ///
-    /// Foreground runnables run as idle callbacks, after the loop has dispatched all pending events.
+    /// One idle callback runs a bounded batch after the loop has dispatched all pending events.
     pub(crate) fn register_sources(
         common: &Rc<RefCell<Self>>,
         loop_handle: &calloop::LoopHandle<'static, ()>,
         main_receiver: PriorityQueueCalloopReceiver<RunnableVariant>,
         power_receiver: calloop::channel::Channel<SystemPowerEvent>,
     ) -> anyhow::Result<()> {
-        loop_handle
-            .insert_source(main_receiver, {
-                let loop_handle = loop_handle.clone();
+        main_receiver
+            .register(loop_handle, {
                 let common = common.clone();
-                move |event, _, _| {
-                    if let calloop::channel::Event::Msg(runnable) = event {
-                        let common = common.clone();
-                        loop_handle.insert_idle(move |_| {
-                            let location = runnable.metadata().location;
-                            let spawned = runnable.metadata().spawned;
-                            gpui::profiler::update_running_task(spawned, location);
-                            runnable.run();
-                            gpui::profiler::save_task_timing();
+                move |runnable, _| {
+                    let location = runnable.metadata().location;
+                    let spawned = runnable.metadata().spawned;
+                    gpui::profiler::update_running_task(spawned, location);
+                    runnable.run();
+                    gpui::profiler::save_task_timing();
 
-                            let after_runnable = common.borrow().after_runnable.clone();
-                            if let Some(after_runnable) = after_runnable {
-                                after_runnable();
-                            }
-                        });
+                    let after_runnable = common.borrow().after_runnable.clone();
+                    if let Some(after_runnable) = after_runnable {
+                        after_runnable();
                     }
                 }
             })

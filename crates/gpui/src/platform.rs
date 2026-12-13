@@ -1601,6 +1601,10 @@ pub trait PlatformDispatcher: Send + Sync {
 #[expect(missing_docs)]
 pub trait PlatformTextSystem: Send + Sync {
     fn add_fonts(&self, fonts: Vec<Cow<'static, [u8]>>) -> Result<()>;
+    /// File-backed platforms can avoid the byte copy required by in-memory backends.
+    fn add_font_file(&self, path: &Path) -> Result<()> {
+        self.add_fonts(vec![Cow::Owned(std::fs::read(path)?)])
+    }
     /// Installs a nonblocking sink for unresolved grapheme clusters.
     fn set_missing_glyph_sink(&self, _sink: Option<Arc<dyn MissingGlyphSink>>) {}
     /// Get all available font names.

@@ -4304,6 +4304,7 @@ dependencies = [
  "naga",
  "parking_lot",
  "pgpui",
+ "pgpui-bench-metrics",
  "pgpui-util",
  "profiling",
  "raw-window-handle",

@@ -670,7 +670,7 @@ pub(crate) struct LineLayoutCache {
     state: RefCell<LineLayoutCacheState>,
     wrap_scratch: RefCell<WrapScratch>,
     platform_text_system: Arc<dyn PlatformTextSystem>,
-    /// Advances when [`TextSystem::add_fonts`] successfully changes the font database.
+    /// Advances when the text system registers fonts from memory or a file.
     font_generation: Arc<AtomicUsize>,
     /// Records the generation represented by both frame caches.
     cached_font_generation: AtomicUsize,

@@ -36,6 +36,14 @@ renames **Unreleased** to the version and date, and starts a new empty
 
 ## Unreleased
 
+## 0.3.0-pled.2 (2026-12-13)
+
+### Changed
+
+- pgpui-platform-linux: The foreground dispatcher runs queued tasks for at most about 10 ms per event-loop dispatch, then lets input and display events through, on the plain crates.io `calloop`. Applications no longer need the `calloop` `[patch]`.
+
+## 0.3.0-pled.1 (2026-12-13)
+
 ### Breaking changes
 
 - gpui_platform: Rename the platform backend and renderer crates: `gpui_macos`, `gpui_windows`, `gpui_linux`, `gpui_ios`, `gpui_web` and `gpui_apple` are now `gpui_platform_macos`, `gpui_platform_windows`, `gpui_platform_linux`, `gpui_platform_ios`, `gpui_platform_web` and `gpui_platform_apple`; `gpui_wgpu` and `gpui_d3d11` are now `gpui_renderer_wgpu` and `gpui_renderer_d3d11`; and `scheduler` is now `gpui_scheduler`. Update dependencies and `use` paths that name these crates directly. ([#284](https://github.com/zed-industries/gpui/pull/284))

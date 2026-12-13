@@ -3904,7 +3904,7 @@ dependencies = [
 
 [[package]]
 name = "pgpui"
-version = "0.3.0-pled.1"
+version = "0.3.0-pled.2"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -3988,7 +3988,7 @@ dependencies = [
 
 [[package]]
 name = "pgpui-bench-metrics"
-version = "0.3.0-pled.1"
+version = "0.3.0-pled.2"
 dependencies = [
  "anyhow",
  "criterion",
@@ -3998,7 +3998,7 @@ dependencies = [
 
 [[package]]
 name = "pgpui-derive-refineable"
-version = "0.3.0-pled.1"
+version = "0.3.0-pled.2"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -4007,7 +4007,7 @@ dependencies = [
 
 [[package]]
 name = "pgpui-http-client"
-version = "0.3.0-pled.1"
+version = "0.3.0-pled.2"
 dependencies = [
  "anyhow",
  "bytes",
@@ -4024,7 +4024,7 @@ dependencies = [
 
 [[package]]
 name = "pgpui-macros"
-version = "0.3.0-pled.1"
+version = "0.3.0-pled.2"
 dependencies = [
  "heck 0.5.0",
  "pgpui",
@@ -4035,7 +4035,7 @@ dependencies = [
 
 [[package]]
 name = "pgpui-platform"
-version = "0.3.0-pled.1"
+version = "0.3.0-pled.2"
 dependencies = [
  "anyhow",
  "console_error_panic_hook",
@@ -4053,7 +4053,7 @@ dependencies = [
 
 [[package]]
 name = "pgpui-platform-android"
-version = "0.3.0-pled.1"
+version = "0.3.0-pled.2"
 dependencies = [
  "android-activity",
  "android_logger",
@@ -4071,7 +4071,7 @@ dependencies = [
 
 [[package]]
 name = "pgpui-platform-android-hello"
-version = "0.3.0-pled.1"
+version = "0.3.0-pled.2"
 dependencies = [
  "log",
  "pgpui",
@@ -4081,7 +4081,7 @@ dependencies = [
 
 [[package]]
 name = "pgpui-platform-apple"
-version = "0.3.0-pled.1"
+version = "0.3.0-pled.2"
 dependencies = [
  "anyhow",
  "async-task",
@@ -4119,7 +4119,7 @@ dependencies = [
 
 [[package]]
 name = "pgpui-platform-ios"
-version = "0.3.0-pled.1"
+version = "0.3.0-pled.2"
 dependencies = [
  "anyhow",
  "block2 0.6.2",
@@ -4141,7 +4141,7 @@ dependencies = [
 
 [[package]]
 name = "pgpui-platform-linux"
-version = "0.3.0-pled.1"
+version = "0.3.0-pled.2"
 dependencies = [
  "accesskit",
  "accesskit_unix",
@@ -4184,7 +4184,7 @@ dependencies = [
 
 [[package]]
 name = "pgpui-platform-macos"
-version = "0.3.0-pled.1"
+version = "0.3.0-pled.2"
 dependencies = [
  "accesskit",
  "accesskit_macos",
@@ -4222,7 +4222,7 @@ dependencies = [
 
 [[package]]
 name = "pgpui-platform-web"
-version = "0.3.0-pled.1"
+version = "0.3.0-pled.2"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -4251,7 +4251,7 @@ dependencies = [
 
 [[package]]
 name = "pgpui-platform-windows"
-version = "0.3.0-pled.1"
+version = "0.3.0-pled.2"
 dependencies = [
  "accesskit",
  "accesskit_windows",
@@ -4278,14 +4278,14 @@ dependencies = [
 
 [[package]]
 name = "pgpui-refineable"
-version = "0.3.0-pled.1"
+version = "0.3.0-pled.2"
 dependencies = [
  "pgpui-derive-refineable",
 ]
 
 [[package]]
 name = "pgpui-renderer-d3d11"
-version = "0.3.0-pled.1"
+version = "0.3.0-pled.2"
 dependencies = [
  "anyhow",
  "etagere",
@@ -4301,7 +4301,7 @@ dependencies = [
 
 [[package]]
 name = "pgpui-renderer-wgpu"
-version = "0.3.0-pled.1"
+version = "0.3.0-pled.2"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -4331,7 +4331,7 @@ dependencies = [
 
 [[package]]
 name = "pgpui-scheduler"
-version = "0.3.0-pled.1"
+version = "0.3.0-pled.2"
 dependencies = [
  "async-task",
  "backtrace",
@@ -4345,7 +4345,7 @@ dependencies = [
 
 [[package]]
 name = "pgpui-shared-string"
-version = "0.3.0-pled.1"
+version = "0.3.0-pled.2"
 dependencies = [
  "schemars",
  "serde",
@@ -4354,7 +4354,7 @@ dependencies = [
 
 [[package]]
 name = "pgpui-sum-tree"
-version = "0.3.0-pled.1"
+version = "0.3.0-pled.2"
 dependencies = [
  "env_logger",
  "heapless",
@@ -4366,7 +4366,7 @@ dependencies = [
 
 [[package]]
 name = "pgpui-util"
-version = "0.3.0-pled.1"
+version = "0.3.0-pled.2"
 dependencies = [
  "anyhow",
  "log",

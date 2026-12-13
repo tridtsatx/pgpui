@@ -26,33 +26,33 @@ members = [
 ]
 
 [workspace.package]
-version = "0.3.0-pled.1"
+version = "0.3.0-pled.2"
 publish = true
 edition = "2024"
 repository = "https://github.com/tridtsatx/pgpui"
 homepage = "https://pled.sh"
 
 [workspace.dependencies]
-bench_metrics = { path = "crates/bench_metrics", package = "pgpui-bench-metrics", version = "=0.3.0-pled.1" }
-derive_refineable = { path = "crates/refineable/derive_refineable", package = "pgpui-derive-refineable", version = "=0.3.0-pled.1" }
-gpui = { path = "crates/gpui", package = "pgpui", version = "=0.3.0-pled.1", default-features = false }
-gpui_macros = { path = "crates/gpui_macros", package = "pgpui-macros", version = "=0.3.0-pled.1" }
-gpui_platform = { path = "crates/gpui_platform", package = "pgpui-platform", version = "=0.3.0-pled.1", default-features = false }
-gpui_android = { path = "crates/gpui_platform_android", package = "pgpui-platform-android", version = "=0.3.0-pled.1" }
-gpui_platform_apple = { path = "crates/gpui_platform_apple", package = "pgpui-platform-apple", version = "=0.3.0-pled.1" }
-gpui_platform_ios = { path = "crates/gpui_platform_ios", package = "pgpui-platform-ios", version = "=0.3.0-pled.1" }
-gpui_platform_linux = { path = "crates/gpui_platform_linux", package = "pgpui-platform-linux", version = "=0.3.0-pled.1", default-features = false }
-gpui_platform_macos = { path = "crates/gpui_platform_macos", package = "pgpui-platform-macos", version = "=0.3.0-pled.1", default-features = false }
-gpui_platform_web = { path = "crates/gpui_platform_web", package = "pgpui-platform-web", version = "=0.3.0-pled.1", default-features = false }
-gpui_platform_windows = { path = "crates/gpui_platform_windows", package = "pgpui-platform-windows", version = "=0.3.0-pled.1" }
-gpui_renderer_d3d11 = { path = "crates/gpui_renderer_d3d11", package = "pgpui-renderer-d3d11", version = "=0.3.0-pled.1" }
-gpui_renderer_wgpu = { path = "crates/gpui_renderer_wgpu", package = "pgpui-renderer-wgpu", version = "=0.3.0-pled.1" }
-gpui_scheduler = { path = "crates/gpui_scheduler", package = "pgpui-scheduler", version = "=0.3.0-pled.1" }
-gpui_shared_string = { path = "crates/gpui_shared_string", package = "pgpui-shared-string", version = "=0.3.0-pled.1" }
-gpui_util = { path = "crates/gpui_util", package = "pgpui-util", version = "=0.3.0-pled.1" }
-http_client = { path = "crates/http_client", package = "pgpui-http-client", version = "=0.3.0-pled.1" }
-refineable = { path = "crates/refineable", package = "pgpui-refineable", version = "=0.3.0-pled.1" }
-sum_tree = { path = "crates/sum_tree", package = "pgpui-sum-tree", version = "=0.3.0-pled.1" }
+bench_metrics = { path = "crates/bench_metrics", package = "pgpui-bench-metrics", version = "=0.3.0-pled.2" }
+derive_refineable = { path = "crates/refineable/derive_refineable", package = "pgpui-derive-refineable", version = "=0.3.0-pled.2" }
+gpui = { path = "crates/gpui", package = "pgpui", version = "=0.3.0-pled.2", default-features = false }
+gpui_macros = { path = "crates/gpui_macros", package = "pgpui-macros", version = "=0.3.0-pled.2" }
+gpui_platform = { path = "crates/gpui_platform", package = "pgpui-platform", version = "=0.3.0-pled.2", default-features = false }
+gpui_android = { path = "crates/gpui_platform_android", package = "pgpui-platform-android", version = "=0.3.0-pled.2" }
+gpui_platform_apple = { path = "crates/gpui_platform_apple", package = "pgpui-platform-apple", version = "=0.3.0-pled.2" }
+gpui_platform_ios = { path = "crates/gpui_platform_ios", package = "pgpui-platform-ios", version = "=0.3.0-pled.2" }
+gpui_platform_linux = { path = "crates/gpui_platform_linux", package = "pgpui-platform-linux", version = "=0.3.0-pled.2", default-features = false }
+gpui_platform_macos = { path = "crates/gpui_platform_macos", package = "pgpui-platform-macos", version = "=0.3.0-pled.2", default-features = false }
+gpui_platform_web = { path = "crates/gpui_platform_web", package = "pgpui-platform-web", version = "=0.3.0-pled.2", default-features = false }
+gpui_platform_windows = { path = "crates/gpui_platform_windows", package = "pgpui-platform-windows", version = "=0.3.0-pled.2" }
+gpui_renderer_d3d11 = { path = "crates/gpui_renderer_d3d11", package = "pgpui-renderer-d3d11", version = "=0.3.0-pled.2" }
+gpui_renderer_wgpu = { path = "crates/gpui_renderer_wgpu", package = "pgpui-renderer-wgpu", version = "=0.3.0-pled.2" }
+gpui_scheduler = { path = "crates/gpui_scheduler", package = "pgpui-scheduler", version = "=0.3.0-pled.2" }
+gpui_shared_string = { path = "crates/gpui_shared_string", package = "pgpui-shared-string", version = "=0.3.0-pled.2" }
+gpui_util = { path = "crates/gpui_util", package = "pgpui-util", version = "=0.3.0-pled.2" }
+http_client = { path = "crates/http_client", package = "pgpui-http-client", version = "=0.3.0-pled.2" }
+refineable = { path = "crates/refineable", package = "pgpui-refineable", version = "=0.3.0-pled.2" }
+sum_tree = { path = "crates/sum_tree", package = "pgpui-sum-tree", version = "=0.3.0-pled.2" }
 
 font-kit = { package = "zed-font-kit", version = "=0.14.1-zed", default-features = false }
 
